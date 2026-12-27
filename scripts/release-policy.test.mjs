@@ -427,6 +427,13 @@ test('lint-commits validates GitHub PR and push histories', async (t) => {
     ]) {
       await t.test(label, () => lint('pull_request', pr(head, title), expected));
     }
+    await t.test('a new invalid commit is rejected in the profile migration PR', () => {
+      lint('pull_request', {
+        ...pr(invalid),
+        number: 19,
+        repository: { full_name: 'gazon1/gradle-kotlin-kmp-library-template' },
+      }, 1);
+    });
     for (const [label, before, after, expected] of [
       ['correct push range', root, second, 0],
       ['push excludes the before commit', invalid, afterInvalid, 0],
