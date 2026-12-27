@@ -56,9 +56,18 @@ jobs:
           cache-provider: basic
           add-job-summary-as-pr-comment: on-failure
 
+      - name: Set up Android SDK
+        if: matrix.profile == 'android-jvm'
+        uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          packages: ''
+
       - name: Install Android SDK packages
         if: matrix.profile == 'android-jvm'
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: |
+          command -v sdkmanager
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
 
       - name: Verify JVM profile, ABI and production coverage
         if: matrix.profile == 'jvm'

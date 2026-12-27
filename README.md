@@ -113,6 +113,11 @@ Local builds and tests require no publishing credentials.
 - CI runs both profile checks and retains the producer test reports even when a
   build fails. In GitHub branch rules, select `Build (jvm)` and
   `Build (android-jvm)` to require both jobs before merging.
+- The Android CI job sets up the SDK command-line tools and accepts SDK licenses
+  before installing the required packages.
+- The `dependency-submission` job requires Dependency Graph to be enabled in
+  the repository's **Settings → Advanced Security**.
+  [GitHub instructions](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/enable-dependency-graph)
 
 ## Project structure
 

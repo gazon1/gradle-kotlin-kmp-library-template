@@ -138,6 +138,13 @@ def consumer(android):
                     shutil.copytree(reports, destination, dirs_exist_ok=True)
 
 
+def replace_once(path, contents, expected, replacement):
+    matches = contents.count(expected)
+    if matches != 1:
+        raise ValueError(f"{path}: expected exactly one match for {expected!r}, found {matches}")
+    return contents.replace(expected, replacement, 1)
+
+
 def negative():
     with tempfile.TemporaryDirectory(prefix="kmp-gradle-regressions-") as directory:
         project = Path(directory)
@@ -157,21 +164,25 @@ def negative():
             ":lib:verifyJvmTestResults FAILED", "Missing required JUnit XML test results",
         ))
 
+        # Read each deliberate edit and compile the fixture in this build.
+        uncached = ("--no-build-cache", "--no-watch-fs")
         source = project / "lib/src/commonMain/kotlin/com/example/library/Calculator.kt"
         original = source.read_text()
-        source.write_text(original.replace("public fun add(", "public fun sum("))
-        gradle(":lib:checkKotlinAbi", project=project, failure=(
+        source.write_text(replace_once(source, original, "public fun add(", "public fun sum("))
+        gradle(*uncached, ":lib:checkKotlinAbi", project=project, failure=(
             ":lib:checkKotlinAbi FAILED", "Calculator", "add",
         ))
         source.write_text(original)
 
         test = project / "lib/src/jvmTest/kotlin/com/example/library/CalculatorJvmTest.kt"
         original_test = test.read_text()
-        test.write_text(original_test.replace(
+        test.write_text(replace_once(
+            test,
+            original_test,
             'calculator.formatResult(0.0, 2) shouldBe "0.00"',
             'calculator.formatResult(0.0, 2) shouldBe "deliberate failure"',
         ))
-        gradle(*check, "--no-watch-fs", project=project, failure=(
+        gradle(*uncached, *check, project=project, failure=(
             "There were failing tests", "CalculatorJvmTest",
         ))
         failure_report = (
@@ -181,13 +192,17 @@ def negative():
         test.write_text(original_test)
 
         build = project / "lib/build.gradle.kts"
-        script = build.read_text().replace(
+        script = replace_once(
+            build,
+            build.read_text(),
             '    id("kmp-jvm-library-convention")',
             '    id("org.jetbrains.kotlin.multiplatform")\n'
             '    id("kmp-jvm-library-convention") apply false',
         )
         marker = "kotlin {\n    sourceSets {"
-        script = script.replace(
+        script = replace_once(
+            build,
+            script,
             marker,
             'kotlin.compilerOptions.freeCompilerArgs.add("-opt-in=com.example.library.BeforeProfile")\n'
             'apply(plugin = "kmp-jvm-library-convention")\n'
@@ -208,15 +223,19 @@ internal fun requiresBothCompilerArguments() = Unit
 
 internal fun useCompilerArguments() = requiresBothCompilerArguments()
 """)
-        gradle(":lib:compileKotlinJvm", project=project)
+        gradle(*uncached, ":lib:compileKotlinJvm", project=project)
 
         root_build = project / "build.gradle.kts"
-        script = root_build.read_text().replace(
+        script = replace_once(
+            root_build,
+            root_build.read_text(),
             '    kover(project(":lib"))',
             '    kover(project(":lib"))\n    kover(project(":examples"))',
         )
         root_build.write_text(script)
-        gradle(":koverVerify", project=project, failure=("Production coverage must aggregate only :lib.",))
+        gradle(*uncached, ":koverVerify", project=project, failure=(
+            "Production coverage must aggregate only :lib.",
+        ))
 
 
 if __name__ == "__main__":
