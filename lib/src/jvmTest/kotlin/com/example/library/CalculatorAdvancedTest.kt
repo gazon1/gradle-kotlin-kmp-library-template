@@ -7,7 +7,6 @@ import io.mockk.verify
 import kotlin.test.Test
 
 class CalculatorAdvancedTest {
-
     @Test
     fun `test calculator with mockk`() {
         // Create a mock of the Calculator class
@@ -46,10 +45,11 @@ class CalculatorAdvancedTest {
         (calculator.add(a, b) - calculator.multiply(c, c)) shouldBe 4.0
 
         // Test a more complex calculation
-        val result = calculator.add(
-            calculator.multiply(a, b),
-            calculator.divide(b, c)
-        )
+        val result =
+            calculator.add(
+                calculator.multiply(a, b),
+                calculator.divide(b, c),
+            )
 
         result shouldBe 16.5
     }

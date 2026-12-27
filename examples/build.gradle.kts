@@ -1,16 +1,12 @@
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    id("jvm-example-tests")
     application
     id("detekt-convention")
     id("dokka-convention")
-    id("spotless-convention")
-    alias(libs.plugins.kover)
 }
 
-kotlin {
-    jvmToolchain {
-        languageVersion.set(JavaLanguageVersion.of(17))
-    }
+tasks.withType<JavaCompile>().configureEach {
+    options.release.set(17)
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
@@ -30,10 +26,6 @@ dependencies {
     testImplementation(libs.mockk)
     testImplementation(libs.assertj.core)
     testRuntimeOnly(libs.bytebuddy)
-}
-
-tasks.withType<Test>().configureEach {
-    useJUnitPlatform()
 }
 
 tasks.withType<JavaExec>().configureEach {

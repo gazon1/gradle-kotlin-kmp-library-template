@@ -1,0 +1,15 @@
+public final class com/example/library/Calculator {
+	public fun <init> ()V
+	public final fun add (DD)D
+	public final fun divide (DD)D
+	public final fun multiply (DD)D
+	public final fun power (DD)D
+	public final fun sqrt (D)D
+	public final fun subtract (DD)D
+}
+
+public final class com/example/library/CalculatorJvmKt {
+	public static final fun formatResult (Lcom/example/library/Calculator;DI)Ljava/lang/String;
+	public static synthetic fun formatResult$default (Lcom/example/library/Calculator;DIILjava/lang/Object;)Ljava/lang/String;
+}
+

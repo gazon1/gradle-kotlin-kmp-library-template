@@ -1,0 +1,53 @@
+module Release
+
+import "Policy.pkl"
+
+name = "Semantic release"
+on = new Mapping {
+  ["workflow_call"] = new Mapping {}
+  ["workflow_dispatch"] = new Mapping {}
+}
+permissions = new Mapping {}
+
+local preparation = new Listing {
+  Policy.fullCheckout
+  Policy.mise
+  new Dynamic { run = "npm ci --ignore-scripts" }
+}
+
+jobs = new Mapping {
+  ["dry-run"] = new Policy.Job {
+    name = "Preview release"
+    `if` = "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}"
+    steps {
+      ...preparation
+      new { run = "npm run release:dry-run" }
+    }
+  }
+  ["publish"] = new Policy.Job {
+    name = "Publish library"
+    `if` = "${{ " + Policy.publication + " && github.workflow_ref == format('{0}/.github/workflows/build.yml@refs/heads/main', github.repository) }}"
+    `timeout-minutes` = 60
+    permissions { ["contents"] = "write" }
+    environment = new Dynamic { name = "maven-central" }
+    concurrency = new Dynamic {
+      group = "maven-central"
+      `cancel-in-progress` = false
+    }
+    steps {
+      ...preparation
+      Policy.gradleSetup
+      new {
+        name = "Release the verified commit"
+        run = "node scripts/release.mjs"
+        env {
+          GITHUB_TOKEN = "${{ secrets.GITHUB_TOKEN }}"
+          MAVEN_CENTRAL_USERNAME = "${{ secrets.MAVEN_CENTRAL_USERNAME }}"
+          MAVEN_CENTRAL_PASSWORD = "${{ secrets.MAVEN_CENTRAL_PASSWORD }}"
+          ORG_GRADLE_PROJECT_signingInMemoryKey = "${{ secrets.MAVEN_SIGNING_KEY }}"
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword = "${{ secrets.MAVEN_SIGNING_PASSWORD }}"
+        }
+      }
+    }
+  }
+}

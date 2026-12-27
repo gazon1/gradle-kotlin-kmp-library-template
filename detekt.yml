@@ -1,6 +1,6 @@
 style:
   MaxLineLength:
-    maxLineLength: 100
+    active: false
   MagicNumber:
     excludes:
       - '**/test/**'

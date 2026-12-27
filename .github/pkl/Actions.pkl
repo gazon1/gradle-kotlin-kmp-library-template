@@ -1,0 +1,21 @@
+module Actions
+
+import "pkl:yaml"
+
+local lock = read("actions.lock.yml").text
+local refs = new yaml.Parser {}.parse(lock).jobs.lock.steps.toList().map((step) -> step.uses)
+local pin = Regex("([a-zA-Z0-9_./-]+)@([0-9a-f]{40}) # ([^\\s]+)")
+hidden entries = lock.split("\n")
+  .map((line) -> pin.matchEntire(line.trim().replaceFirst("- uses: ", "")))
+  .filterNonNull()
+  .toMap((entry) -> entry.groups[1].value, (entry) -> entry.groups[0].value)
+
+function valid(): Boolean =
+  entries.length == refs.length
+    && entries.values.every((value) -> refs.contains(value.split(" # ").first))
+
+function render(name: String?): Any =
+  if (name == null || name.startsWith("./.github/workflows/")) name
+  else if (!valid()) throw("Each action lock entry must have a unique name, full SHA and upstream tag.")
+  else if (!entries.containsKey(name)) throw("Missing action lock entry: " + name)
+  else new RenderDirective { text = " " + entries[name] }

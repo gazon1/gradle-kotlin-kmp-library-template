@@ -43,3 +43,5 @@ tasks.withType<Test>().configureEach {
         junitXml.includeSystemErrLog.set(true)
     }
 }
+
+requireTestReports("jvmTest")

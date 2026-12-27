@@ -1,0 +1,35 @@
+amends "pkl:test"
+
+import "../Actions.pkl"
+import "../Build.pkl"
+import "../Policy.pkl"
+import "../Release.pkl"
+
+facts {
+  ["action lock"] {
+    Actions.valid()
+    Actions.entries.values.every((value) -> Regex(".+@[0-9a-f]{40} # .+").matchEntire(value) != null)
+    Actions.render("actions/checkout").text.trim() == Actions.entries["actions/checkout"]
+    Actions.render("./.github/workflows/semantic-release.yml") == "./.github/workflows/semantic-release.yml"
+  }
+  ["profile lanes and gate"] {
+    !Policy.lanes("jvm").containsKey("android")
+    Policy.lanes("android-jvm").containsKey("android")
+    Policy.gate(Policy.lanes("jvm")).needs.toList().toSet() == Policy.lanes("jvm").keys
+    Policy.gate(Policy.lanes("android-jvm")).needs.contains("android")
+    Policy.gate(Policy.lanes("android-jvm")).steps.first.run.contains("needs.android.result")
+    Policy.gate(Policy.lanes("jvm")).`if` == "${{ always() }}"
+    Policy.gate(Policy.lanes("jvm")).permissions.isEmpty
+  }
+  ["release isolation"] {
+    Build.jobs["release"].needs[0] == "ci-gate"
+    Build.jobs["release"].`if`.contains("needs.ci-gate.result == 'success'")
+    Build.jobs["release"].`if`.contains(Policy.trustedPush)
+    Release.jobs["publish"].`if`.contains(Policy.trustedPush)
+    Release.jobs["dry-run"].`if`.contains("github.event_name == 'workflow_dispatch'")
+    Release.jobs["dry-run"].permissions["contents"] == "read"
+    Release.jobs["dry-run"].environment == null
+    Release.jobs["publish"].environment.name == "maven-central"
+    !Release.jobs["publish"].concurrency.`cancel-in-progress`
+  }
+}

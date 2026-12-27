@@ -190,5 +190,8 @@ gradle-app.setting
 # Avoid ignore Gradle wrappper properties
 !gradle-wrapper.properties
 
+# Release tooling
+/node_modules/
+
 # Cache of project
 .gradletasknamecache

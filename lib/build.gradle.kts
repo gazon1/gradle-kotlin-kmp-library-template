@@ -1,16 +1,29 @@
+import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
+
 plugins {
-    id("kotlin-convention")
+    kotlin("multiplatform")
     id("detekt-convention")
     id("dokka-convention")
     id("knit-convention")
-    id("spotless-convention")
-    id("publish-convention")
-    id("netty-convention") // optional, if Netty is used
     alias(libs.plugins.kover)
     alias(libs.plugins.kotlin.serialization)
 }
 
+val libraryProfile = rootProject.file("gradle/library-profile.txt").readText().trim()
+when (libraryProfile) {
+    "jvm" -> apply(plugin = "kotlin-convention")
+    "android-jvm" -> apply(plugin = "kotlin-android-convention")
+    else -> error("Unknown library profile: $libraryProfile")
+}
+apply(plugin = "publish-convention")
+apply(plugin = "netty-convention") // optional, if Netty is used
+
+@OptIn(ExperimentalAbiValidation::class)
 kotlin {
+    abiValidation {
+        referenceDumpDir.set(layout.projectDirectory.dir("api/$libraryProfile"))
+    }
+
     sourceSets {
         commonMain {
             dependencies {
@@ -23,21 +36,21 @@ kotlin {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.kotest.assertions.core)
-                implementation(libs.mockk)
                 implementation(libs.kotlinx.coroutines.test)
             }
         }
 
-        jvmMain {
+        named("jvmMain") {
             dependencies {
                 runtimeOnly(libs.slf4j.simple)
                 runtimeOnly(libs.bytebuddy)
             }
         }
 
-        jvmTest {
+        named("jvmTest") {
             dependencies {
                 implementation(libs.kotest.runner.junit5)
+                implementation(libs.mockk)
             }
         }
     }

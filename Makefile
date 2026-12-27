@@ -1,51 +1,70 @@
-.PHONY: all
-all: format lint build apidocs
+.DEFAULT_GOAL := help
 
-.PHONY: build
-build:
-	@echo "Building..."
-	@./gradlew build koverVerify koverXmlReport koverHtmlReport
+KOTLIN_SOURCES := '**/*.kt' '**/*.kts' '!**/build/**' '!**/node_modules/**' '!**/public/**'
 
-.PHONY: clean
-clean:
-	@echo "Cleaning..."
-	@./gradlew clean
-	@rm -rf kotlin-js-store
+.PHONY: help setup build test android lint format detekt coverage apidocs docs api consumer \
+        clean publish workflows workflows-test workflows-check release-dry-run release-policy
 
-.PHONY: test
-test:
-	./gradlew --rerun-tasks check
-
-.PHONY: apidocs
-apidocs:
-	@echo "Running Dokka..."
-	@rm -rf docs/public
-	@./gradlew :docs:dokkaGeneratePublicationHtml
-
-.PHONY: lint
-lint:
-	@./gradlew spotlessCheck \
-		:lib:detekt \
-		:examples:detekt \
-		:docs:detekt
-
-.PHONY: format
-format:
-	@./gradlew spotlessApply
-
-.PHONY: publish
-publish:
-	@./gradlew publishToMavenLocal
-
-.PHONY: help
 help:
-	@echo "Available targets:"
-	@echo "  all      - Format, lint, build, and generate docs"
-	@echo "  build    - Build and run coverage verification"
-	@echo "  clean    - Clean build artifacts"
-	@echo "  test     - Run all tests"
-	@echo "  apidocs  - Generate Dokka HTML documentation"
-	@echo "  lint     - Run Spotless and Detekt checks"
-	@echo "  format   - Auto-format with Spotless"
-	@echo "  publish  - Publish to Maven Local"
-	@echo "  help     - Show this help message"
+	@printf '%s\n' 'setup build test android lint format detekt coverage docs api consumer' \
+	  'workflows workflows-test workflows-check release-dry-run release-policy publish clean'
+
+setup:
+	mise install
+	mise exec -- npm ci --ignore-scripts
+
+build:
+	./gradlew :lib:jvmJar :examples:assemble
+
+test:
+	./gradlew :lib:verifyJvmTestResults :examples:verifyTestResults koverVerify koverXmlReport koverHtmlReport
+
+android:
+	./gradlew :lib:assembleAndroidMain :lib:verifyTestAndroidHostTestResults
+
+lint:
+	ktlint $(KOTLIN_SOURCES)
+
+format:
+	ktlint --format $(KOTLIN_SOURCES)
+
+detekt:
+	./gradlew :lib:detekt :examples:detekt :docs:detekt
+
+coverage:
+	./gradlew koverVerify koverXmlReport koverHtmlReport
+
+docs apidocs:
+	./gradlew :docs:dokkaGeneratePublicationHtml
+
+api:
+	./gradlew :lib:checkKotlinAbi
+
+consumer:
+	node scripts/check-consumer.mjs
+
+workflows:
+	pkl eval --multiple-file-output-path .github/workflows .github/pkl/workflows.pkl
+
+workflows-test:
+	pkl test .github/pkl/tests/*.pkl
+	node --test .github/scripts/ci-gate.test.mjs
+
+workflows-check: workflows-test
+	sh .github/scripts/check-workflows.sh
+	actionlint .github/workflows/*.yml
+	yamllint -c .github/yamllint.yml .github/workflows/*.yml .github/pkl/actions.lock.yml
+
+release-policy:
+	npm ci --ignore-scripts
+	npm test
+
+release-dry-run:
+	npm ci --ignore-scripts
+	npm run release:dry-run
+
+publish:
+	./gradlew :lib:publishToMavenLocal
+
+clean:
+	./gradlew clean

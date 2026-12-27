@@ -26,7 +26,9 @@ pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
                 val archClassifier =
                     if (osArch.contains("aarch64")) "osx-aarch_64" else "osx-x86_64"
                 runtimeOnly("io.netty:netty-transport-native-kqueue:$nettyVersion:$archClassifier")
-                runtimeOnly("io.netty:netty-resolver-dns-native-macos:$nettyVersion:$archClassifier")
+                runtimeOnly(
+                    "io.netty:netty-resolver-dns-native-macos:$nettyVersion:$archClassifier",
+                )
             }
         }
     }

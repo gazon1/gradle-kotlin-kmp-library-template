@@ -1,5 +1,8 @@
 dependencyResolutionManagement {
     repositories {
+        if (file("../gradle/library-profile.txt").readText().trim() == "android-jvm") {
+            google()
+        }
         gradlePluginPortal()
         mavenCentral()
     }

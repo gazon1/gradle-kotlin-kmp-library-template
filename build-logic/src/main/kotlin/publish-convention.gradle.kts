@@ -2,6 +2,7 @@ import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.KotlinMultiplatform
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import com.vanniktech.maven.publish.SourcesJar
+import groovy.json.JsonOutput
 import org.gradle.jvm.tasks.Jar
 
 plugins {
@@ -34,10 +35,50 @@ afterEvaluate {
     }
 }
 
+val releaseCommit = providers.gradleProperty("releaseCommit")
+val stagingRepository = providers.gradleProperty("stagingRepository")
+
+publishing {
+    stagingRepository.orNull?.let { directory ->
+        repositories {
+            maven {
+                name = "Verification"
+                url = uri(directory)
+            }
+        }
+    }
+}
+
+val publicationIdentity =
+    JsonOutput.toJson(
+        mapOf(
+            "group" to project.group.toString(),
+            "artifact" to project.name,
+            "version" to project.version.toString(),
+        ),
+    )
+tasks.register("publicationIdentity") {
+    val identity = publicationIdentity
+    inputs.property("identity", identity)
+    val identityFile = layout.buildDirectory.file("publication/identity.json")
+    outputs.file(identityFile)
+    doLast {
+        identityFile.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText(identity)
+        }
+    }
+}
+
 // https://vanniktech.github.io/gradle-maven-publish-plugin/
 configure<MavenPublishBaseExtension> {
-    signAllPublications()
-    publishToMavenCentral()
+    if (releaseCommit.isPresent) {
+        require(!project.version.toString().endsWith("-SNAPSHOT")) {
+            "Central publication requires a release version"
+        }
+        signAllPublications()
+        publishToMavenCentral(automaticRelease = false)
+    }
 
     logger.debug(
         "{}:{}:{} - {}({})",
@@ -58,7 +99,7 @@ configure<MavenPublishBaseExtension> {
     pom {
         name.set(project.name)
         description.set(project.description)
-        url.set("https://github.com/yourusername/kotlin-kmp-library")
+        url.set(providers.gradleProperty("pomUrl"))
         inceptionYear.set("2024")
 
         licenses {
@@ -70,16 +111,15 @@ configure<MavenPublishBaseExtension> {
 
         developers {
             developer {
-                id = "yourusername"
-                name = "Your Name"
-                url = "https://github.com/yourusername"
+                id.set(providers.gradleProperty("pomDeveloperId"))
+                name.set(providers.gradleProperty("pomDeveloperName"))
             }
         }
 
         scm {
-            connection.set("scm:git:git://github.com/yourusername/kotlin-kmp-library.git")
-            developerConnection.set("scm:git:ssh://github.com/yourusername/kotlin-kmp-library.git")
-            url.set("https://github.com/yourusername/kotlin-kmp-library")
+            connection.set(providers.gradleProperty("pomUrl").map { "scm:git:$it.git" })
+            tag.set(releaseCommit)
+            url.set(providers.gradleProperty("pomUrl"))
         }
     }
 }

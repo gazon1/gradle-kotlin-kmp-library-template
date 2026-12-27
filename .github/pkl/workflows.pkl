@@ -1,0 +1,25 @@
+import "pkl:yaml"
+import "Actions.pkl"
+import "Build.pkl"
+import "Docs.pkl"
+import "Release.pkl"
+
+local renderer = new YamlRenderer {
+  converters {
+    ["jobs[*].steps[*].uses"] = (it) -> Actions.render(it)
+    ["jobs[*].uses"] = (it) -> Actions.render(it)
+  }
+}
+
+function workflow(source: Module): FileOutput = new {
+  text = "# Generated from .github/pkl. DO NOT EDIT.\n" +
+    renderer.renderDocument(source.toDynamic())
+}
+
+output {
+  files {
+    ["build.yml"] = workflow(Build)
+    ["publish-docs.yml"] = workflow(Docs)
+    ["semantic-release.yml"] = workflow(Release)
+  }
+}
