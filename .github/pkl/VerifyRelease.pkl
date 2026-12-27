@@ -1,0 +1,45 @@
+module VerifyRelease
+
+import "Policy.pkl"
+
+name = "Verify a published release"
+
+local tagInput = new Dynamic {
+  inputs {
+    tag {
+      description = "The published JitPack tag (vX.Y.Z)"
+      required = true
+      type = "string"
+    }
+  }
+}
+on = new Mapping {
+  ["workflow_call"] = tagInput
+  ["workflow_dispatch"] = tagInput
+}
+permissions = new Mapping {}
+
+jobs = new Mapping {
+  ["verify"] = new Policy.Job {
+    name = "Verify tagged JitPack artifacts"
+    `timeout-minutes` = 60
+    steps {
+      new {
+        name = "Validate release tag"
+        shell = "bash"
+        env { JITPACK_VERSION = "${{ inputs.tag }}" }
+        run = read("../scripts/validate-release-tag.sh").text
+      }
+      (Policy.checkout) {
+        with { ref = "refs/tags/${{ inputs.tag }}" }
+      }
+      Policy.mise
+      Policy.gradleSetup
+      new {
+        name = "Run the isolated consumer against JitPack"
+        env { JITPACK_VERSION = "${{ inputs.tag }}" }
+        run = "make verify-jitpack"
+      }
+    }
+  }
+}

@@ -4,6 +4,7 @@ import "../Actions.pkl"
 import "../Build.pkl"
 import "../Policy.pkl"
 import "../Release.pkl"
+import "../VerifyRelease.pkl"
 
 facts {
   ["action lock"] {
@@ -32,4 +33,22 @@ facts {
     Release.jobs["publish"].environment.name == "maven-central"
     !Release.jobs["publish"].concurrency.`cancel-in-progress`
   }
+  ["JitPack release verification"] {
+    Release.jobs["publish-tags"].`if`.contains(Policy.trustedPush)
+    Release.jobs["publish-tags"].environment == null
+    Release.jobs["publish-tags"].concurrency.group == Release.jobs["publish"].concurrency.group
+    !Release.jobs["publish-tags"].concurrency.`cancel-in-progress`
+    Release.jobs["publish-tags"].steps.last.env.toMap().keys == Set("GITHUB_TOKEN", "PUBLISH_MAVEN_CENTRAL")
+    Release.jobs["verify-jitpack"].with.tag == "${{ needs.publish.outputs.tag || needs.publish-tags.outputs.tag }}"
+    Release.jobs["verify-jitpack"].`if`.contains("needs.publish-tags.result == 'success'")
+    Release.jobs["verify-jitpack"].permissions.contents == "read"
+    VerifyRelease.on.containsKey("workflow_dispatch")
+    VerifyRelease.on.containsKey("workflow_call")
+    VerifyRelease.jobs["verify"].permissions == Map("contents", "read").toMapping()
+    VerifyRelease.jobs["verify"].environment == null
+    VerifyRelease.jobs["verify"].steps[1].with.ref == "refs/tags/${{ inputs.tag }}"
+    !VerifyRelease.jobs["verify"].steps[1].with.`persist-credentials`
+    VerifyRelease.jobs["verify"].steps.last.run == "make verify-jitpack"
+  }
+
 }

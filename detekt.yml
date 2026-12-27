@@ -1,5 +1,12 @@
 style:
+  # Formatting is checked by the standalone ktlint CLI.
   MaxLineLength:
+    active: false
+  ModifierOrder:
+    active: false
+  NewLineAtEndOfFile:
+    active: false
+  WildcardImport:
     active: false
   MagicNumber:
     excludes:

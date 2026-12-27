@@ -44,6 +44,7 @@ Run these commands under `mise exec --`, or activate mise in your shell first.
 | `make detekt` | Detekt semantic analysis of Kotlin sources |
 | `make api` | Kotlin binary API against the committed profile baseline |
 | `make consumer` | Publish to an isolated file repository and resolve the artifact from a separate Gradle build |
+| `JITPACK_VERSION=vX.Y.Z mise exec -- make verify-jitpack` | Verify an immutable JitPack tag from a clean consumer |
 | `make coverage` | Required Kover verification and HTML/XML reports in `build/reports/kover` |
 | `make docs` | Dokka HTML in `docs/public/apidocs` |
 | `make workflows` / `make workflows-check` | Regenerate workflow YAML / check drift, policy tests, actionlint, and YAML validation |
@@ -68,7 +69,8 @@ Review major updates manually. Check the release notes and the [Kotlin/Gradle/AG
 
 ## Releases
 
-Publication is opt-in. See the [Maven Central release runbook](docs/releasing.md) for repository configuration, versioning, and recovery.
+Publication is opt-in. The same semantic-release tag can be published through Maven Central, JitPack, or both.
+See the [release runbook](docs/releasing.md) for setup, dependency coordinates, and recovery.
 
 ## License
 

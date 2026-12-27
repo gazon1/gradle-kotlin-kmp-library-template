@@ -1,0 +1,4 @@
+# Use JitPack's Gradle/JDK detection and only install the release publications.
+install:
+- JITPACK_VERSION="$VERSION" bash .github/scripts/validate-release-tag.sh
+- ./gradlew --console=plain -Pgroup="$GROUP" -Pversion="$VERSION" :lib:publishToMavenLocal

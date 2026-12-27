@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, join } from 'node:path';
 
 export const gradle = (...args) => {
   const { GITHUB_TOKEN, MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD,
@@ -21,20 +21,21 @@ export function publicationIdentity(version, ...tasksAndOptions) {
   return JSON.parse(readFileSync('lib/build/publication/identity.json', 'utf8'));
 }
 
-export function verifyConsumer(identity, repository) {
-  const profile = readFileSync('gradle/library-profile.txt', 'utf8').trim();
+export function verifyConsumer(
+  identity, repository, profile = readFileSync('gradle/library-profile.txt', 'utf8').trim(),
+) {
   const project = mkdtempSync(join(tmpdir(), 'library-consumer-'));
   try {
     cpSync('verification/consumer', project, {
       recursive: true,
       filter: (source) => !['build', '.gradle', '.kotlin'].includes(basename(source)),
     });
+    cpSync('gradle/libs.versions.toml', join(project, 'libs.versions.toml'));
     const tasks = [':verifyPublishedLibrary'];
     if (profile === 'android-jvm') tasks.push(':android:verifyPublishedLibrary');
     gradle(
       '-p', project,
       '--no-configuration-cache', '--refresh-dependencies',
-      `-PlibraryCatalog=${resolve('gradle/libs.versions.toml')}`,
       `-PlibraryRepository=${repository}`, `-PlibraryGroup=${identity.group}`,
       `-PlibraryArtifact=${identity.artifact}`, `-PlibraryVersion=${identity.version}`,
       `-PlibraryProfile=${profile}`, ...tasks,

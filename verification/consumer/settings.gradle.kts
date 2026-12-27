@@ -7,9 +7,9 @@ pluginManagement {
 }
 
 dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         val groupId = providers.gradleProperty("libraryGroup").get()
-        val artifactId = providers.gradleProperty("libraryArtifact").get()
         exclusiveContent {
             forRepository {
                 maven {
@@ -20,9 +20,7 @@ dependencyResolutionManagement {
                 }
             }
             filter {
-                includeModule(groupId, artifactId)
-                includeModule(groupId, "$artifactId-jvm")
-                includeModule(groupId, "$artifactId-android")
+                includeGroup(groupId)
             }
         }
         mavenCentral()
@@ -33,7 +31,7 @@ dependencyResolutionManagement {
 
     versionCatalogs {
         create("libs") {
-            from(files(providers.gradleProperty("libraryCatalog").get()))
+            from(files("libs.versions.toml"))
         }
     }
 }

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import semanticRelease from 'semantic-release';
-import config from '../release.config.mjs';
+import { releaseConfiguration } from '../release.config.mjs';
 
 const directory = mkdtempSync(join(tmpdir(), 'library-release-preview-'));
 try {
@@ -15,8 +15,7 @@ try {
   execFileSync('git', ['--git-dir', remote, 'update-ref', 'refs/heads/main', head]);
   execFileSync('git', ['clone', '--branch', 'main', remote, checkout]);
   await semanticRelease({
-    ...config,
-    plugins: config.plugins.slice(0, 2),
+    ...releaseConfiguration({ preview: true }),
     repositoryUrl: pathToFileURL(remote).href,
     dryRun: true,
     ci: false,

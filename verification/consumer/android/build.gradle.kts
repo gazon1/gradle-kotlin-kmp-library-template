@@ -48,6 +48,15 @@ tasks.register("verifyPublishedLibrary") {
                         it.version == libraryVersion
                 },
             ) { "Published metadata did not select the Android variant: $resolved" }
+            check(resolved.any { it.group == "org.jetbrains.kotlin" && it.name == "kotlin-stdlib" })
+            if (classpath == androidRuntime) {
+                check(
+                    resolved.any {
+                        it.group == "org.jetbrains.kotlinx" &&
+                            it.name == "kotlinx-coroutines-core-jvm"
+                    },
+                ) { "Published Android runtime does not include coroutines: $resolved" }
+            }
             check(
                 resolved.none { it.group in setOf("io.mockk", "io.kotest", "org.junit.jupiter") },
             ) {

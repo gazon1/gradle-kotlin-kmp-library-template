@@ -43,6 +43,7 @@ class Job {
   permissions: Mapping<String, String> = new { ["contents"] = "read" }
   needs: Listing<String>?
   environment: Dynamic?
+  outputs: Mapping<String, String>?
   concurrency: Dynamic?
   steps: Listing<Dynamic>
 }

@@ -3,6 +3,7 @@ import "Actions.pkl"
 import "Build.pkl"
 import "Docs.pkl"
 import "Release.pkl"
+import "VerifyRelease.pkl"
 
 local renderer = new YamlRenderer {
   converters {
@@ -21,5 +22,6 @@ output {
     ["build.yml"] = workflow(Build)
     ["publish-docs.yml"] = workflow(Docs)
     ["semantic-release.yml"] = workflow(Release)
+    ["verify-release.yml"] = workflow(VerifyRelease)
   }
 }

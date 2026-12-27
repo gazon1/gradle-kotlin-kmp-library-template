@@ -1,4 +1,3 @@
-import { appendFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
 import { XMLParser } from 'fast-xml-parser';
 import { gradle, publicationIdentity, verifyConsumer } from './verify-consumer.mjs';
@@ -141,10 +140,7 @@ function clientFor(version, gitHead) {
 }
 
 export async function prepare(_config, { nextRelease }) {
-  const { version, gitHead, gitTag, notes } = nextRelease;
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ${gitTag}\n\n${notes}\n`);
-  }
+  const { version, gitHead } = nextRelease;
   await stageDeployment(clientFor(version, gitHead));
 }
 

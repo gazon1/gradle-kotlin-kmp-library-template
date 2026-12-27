@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import semanticRelease from 'semantic-release';
-import config from '../release.config.mjs';
+import { releaseConfiguration } from '../release.config.mjs';
 import { publishDeployment, stageDeployment } from './central-release.mjs';
+import { prepare as recordReleaseNotes } from './release-notes.mjs';
 
 test('semantic-release calculates versions and notes without mutating local remotes', async () => {
   const cases = [
@@ -15,10 +16,14 @@ test('semantic-release calculates versions and notes without mutating local remo
     ['fix: handle negative zero', '1.2.4'],
     ['perf: avoid an allocation', '1.2.4'],
     ['feat!: remove the old API\n\nBREAKING CHANGE: replace the old API', '2.0.0'],
+    ['fix!: remove the old overload', '2.0.0'],
+    ['refactor: replace the interface\n\nBREAKING CHANGE: the old interface has moved', '2.0.0'],
+    ['feat: introduce the library', '1.0.0', null],
+    ['revert: undo a previous change', false],
     ['docs: explain unit conversions', false],
     ['chore: initialize build tools', false],
   ];
-  for (const [message, expected] of cases) {
+  for (const [message, expected, baseline = 'v1.2.3'] of cases) {
     const directory = mkdtempSync(join(tmpdir(), 'release-policy-'));
     const repository = join(directory, 'remote.git');
     const checkout = join(directory, 'worktree');
@@ -29,13 +34,12 @@ test('semantic-release calculates versions and notes without mutating local remo
       git('config', 'user.name', 'Release Policy');
       git('config', 'user.email', 'policy@example.test');
       git('commit', '-q', '--allow-empty', '-m', 'chore: establish release baseline');
-      git('tag', 'v1.2.3');
+      if (baseline) git('tag', baseline);
       git('commit', '-q', '--allow-empty', '-m', message);
       git('push', '-q', 'origin', 'main', '--tags');
       const before = git('ls-remote', 'origin');
       const result = await semanticRelease({
-        ...config,
-        plugins: config.plugins.slice(0, 2),
+        ...releaseConfiguration({ preview: true }),
         repositoryUrl: pathToFileURL(repository).href,
         dryRun: true,
         ci: false,
@@ -50,6 +54,26 @@ test('semantic-release calculates versions and notes without mutating local remo
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
+  }
+});
+
+test('a JitPack-only release keeps semantic-release notes available for GitHub release recovery', () => {
+  const preview = releaseConfiguration({ preview: true });
+  const jitpackOnly = releaseConfiguration({ mavenCentral: false });
+  assert.deepEqual(jitpackOnly.plugins.slice(0, 2), preview.plugins);
+  assert.ok(releaseConfiguration().plugins.includes('./scripts/central-release.mjs'));
+  assert.ok(!jitpackOnly.plugins.includes('./scripts/central-release.mjs'));
+
+  const directory = mkdtempSync(join(tmpdir(), 'release-notes-'));
+  try {
+    const summary = join(directory, 'summary.md');
+    recordReleaseNotes({}, {
+      env: { GITHUB_STEP_SUMMARY: summary },
+      nextRelease: { gitTag: 'v1.2.3', notes: 'The notes calculated by semantic-release.' },
+    });
+    assert.equal(readFileSync(summary, 'utf8'), '## v1.2.3\n\nThe notes calculated by semantic-release.\n');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });
 
