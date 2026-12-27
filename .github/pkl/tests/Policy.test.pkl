@@ -32,6 +32,31 @@ facts {
     Build.on["pull_request"] == new Mapping {}
     Build.on["push"].branches.toList() == List("main")
   }
+  ["required Android fixture"] {
+    Policy.lanes("jvm").containsKey("android-fixture")
+    Policy.lanes("android-jvm").containsKey("android-fixture")
+    Policy.gate(Policy.lanes("jvm")).needs.contains("android-fixture")
+    Policy.gate(Policy.lanes("android-jvm")).needs.contains("android-fixture")
+    Policy.gate(Policy.lanes("jvm")).steps.first.run.contains("needs.android-fixture.result")
+    Policy.gate(Policy.lanes("android-jvm")).steps.first.run.contains("needs.android-fixture.result")
+    List("jvm", "android-jvm").every((profile) ->
+      Policy.lanes(profile)["android-fixture"].`if` == null &&
+      Policy.lanes(profile)["android-fixture"].steps.any((step) ->
+        step.hasProperty("env") && step.env.ANDROID_SDK_REQUIRED == "true") &&
+      Policy.lanes(profile)["android-fixture"].steps.any((step) ->
+        step.hasProperty("run") && step.run == "just android-fixture") &&
+      Policy.lanes(profile)["android-fixture"].steps.any((step) ->
+        step.hasProperty("with") && step.with.hasProperty("path") &&
+        step.with.path.contains("verification/android-library/build/test-results/testAndroidHostTest")))
+    Policy.lanes("android-jvm")["android"].steps.any((step) ->
+      step.hasProperty("run") && step.run == "just android")
+    !Policy.lanes("jvm")["tests"].steps.any((step) ->
+      step.hasProperty("name") && step.name == "Install Android SDK packages")
+    read("../../../.just/gradle/mod.just").text.contains("-PverifyAndroid verifyAndroidProfile")
+    read("../../../.just/gradle/mod.just").text.contains("-PverifyAndroid -PverifyPublication verifyPublishedLibrary")
+    Build.jobs.containsKey("android-fixture")
+    Build.jobs["ci-gate"].needs.contains("android-fixture")
+  }
   ["release isolation"] {
     Build.jobs["release"].needs[0] == "ci-gate"
     Build.jobs["release"].`if`.contains("needs.ci-gate.result == 'success'")

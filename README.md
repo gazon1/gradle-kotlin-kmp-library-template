@@ -68,8 +68,8 @@ The Android and JVM tests both run `commonTest`. The Android compilation and
 `testAndroidHostTest` run as part of `check`, with no emulator required.
 
 Regenerate workflows with `just workflows` and run `just android api consumer`.
-The repository also keeps its Android verification fixture opt-in. Run
-`./gradlew -PverifyAndroid :android-library:check` to try it with the JVM-only sample.
+With either library profile, run `just android-fixture` to check the Android + JVM fixture
+and compile independent consumers against its staged artifacts.
 
 ## Compiler and optional conventions
 
@@ -127,9 +127,10 @@ Local builds and tests require no publishing credentials.
   Consumer test reports are retained in `build/consumer-reports/`.
 - Run `./gradlew verifyRegressions` to execute the TestKit fixtures for required
   reports, failing tests, ABI, compiler arguments, and the production coverage boundary.
-- Make **CI gate** a required status check for `main`. It requires every lane for the
-  selected profile, including the Android lane for `android-jvm`. Test report uploads are
-  best-effort and the verification tasks fail when required reports are absent.
+- Make **CI gate** a required status check for `main`. It requires the Android + JVM fixture
+  lane for either library profile. With `android-jvm`, it also requires the Android build
+  and host tests for `:lib`. Test report uploads are best-effort and the verification tasks
+  fail when required reports are absent.
 - Android jobs install the Android SDK packages declared in the catalog using the runner's SDK tools.
 - The `dependency-submission` job requires Dependency Graph to be enabled in
   the repository's **Settings → Advanced Security**.

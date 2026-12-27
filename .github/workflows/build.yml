@@ -57,6 +57,56 @@ jobs:
         add-job-summary-as-pr-comment: never
         dependency-graph: disabled
     - run: env -u ANDROID_HOME -u ANDROID_SDK_ROOT just build
+  android-fixture:
+    name: Android + JVM fixture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        persist-credentials: false
+    - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      with:
+        version: 2026.11.0
+    - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      with:
+        cache-provider: basic
+        add-job-summary-as-pr-comment: never
+        dependency-graph: disabled
+    - name: Install Android SDK packages
+      shell: bash
+      run: |
+        if [ "${ANDROID_SDK_REQUIRED:-}" = true ] || [ "$(cat gradle/library-profile.txt)" = android-jvm ]; then
+            sdk=$(sed -n 's/^android-compile-sdk = "\([^"]*\)"$/\1/p' gradle/libs.versions.toml)
+            tools=$(sed -n 's/^android-build-tools = "\([^"]*\)"$/\1/p' gradle/libs.versions.toml)
+            test -n "$sdk"
+            test -n "$tools"
+            sdkmanager_path=$(command -v sdkmanager || true)
+            if [ -z "$sdkmanager_path" ]; then
+                sdkmanager_path="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}/cmdline-tools/latest/bin/sdkmanager"
+                if [ ! -x "$sdkmanager_path" ]; then
+                    echo "Android SDK command-line tools are missing. Install sdkmanager or set ANDROID_HOME." >&2
+                    exit 1
+                fi
+            fi
+            (set +o pipefail; yes | "$sdkmanager_path" --licenses >/dev/null)
+            "$sdkmanager_path" --install "platforms;android-$sdk" "build-tools;$tools"
+        fi
+      env:
+        ANDROID_SDK_REQUIRED: 'true'
+    - run: just android-fixture
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      if: ${{ !cancelled() }}
+      continue-on-error: true
+      with:
+        name: android-fixture-test-reports
+        path: |-
+          verification/android-library/build/test-results/jvmTest/TEST-*.xml
+          verification/android-library/build/test-results/testAndroidHostTest/TEST-*.xml
+          build/consumer-reports/android-jvm/test-results/test/TEST-*.xml
+        if-no-files-found: warn
   ktlint:
     name: ktlint
     runs-on: ubuntu-24.04
@@ -167,6 +217,7 @@ jobs:
     needs:
     - tests
     - jvm-build
+    - android-fixture
     - ktlint
     - detekt
     - api
@@ -188,7 +239,7 @@ jobs:
             return "$failed"
         }
 
-        require_success 'tests=${{ needs.tests.result }}' 'jvm-build=${{ needs.jvm-build.result }}' 'ktlint=${{ needs.ktlint.result }}' 'detekt=${{ needs.detekt.result }}' 'api=${{ needs.api.result }}' 'consumer=${{ needs.consumer.result }}' 'workflow-validation=${{ needs.workflow-validation.result }}' 'release-policy=${{ needs.release-policy.result }}'
+        require_success 'tests=${{ needs.tests.result }}' 'jvm-build=${{ needs.jvm-build.result }}' 'android-fixture=${{ needs.android-fixture.result }}' 'ktlint=${{ needs.ktlint.result }}' 'detekt=${{ needs.detekt.result }}' 'api=${{ needs.api.result }}' 'consumer=${{ needs.consumer.result }}' 'workflow-validation=${{ needs.workflow-validation.result }}' 'release-policy=${{ needs.release-policy.result }}'
   release:
     name: Semantic release
     if: ${{ needs.ci-gate.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.RELEASE_ENABLED == 'true' }}

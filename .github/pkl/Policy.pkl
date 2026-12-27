@@ -60,7 +60,9 @@ function gradleLane(label: String, target: String, selectedProfile: "jvm"|"andro
     checkout
     mise
     gradleSetup
-    when (selectedProfile == "android-jvm") { androidSdk }
+    when (selectedProfile == "android-jvm") {
+      (androidSdk) { env { ANDROID_SDK_REQUIRED = "true" } }
+    }
     new {
       run = (if (selectedProfile == "jvm") "env -u ANDROID_HOME -u ANDROID_SDK_ROOT " else "") +
         "just " + target
@@ -91,6 +93,15 @@ function lanes(selectedProfile: "jvm"|"android-jvm"): Mapping<String, Job> = new
     }
   }
   ["jvm-build"] = gradleLane("JVM build", "build", selectedProfile)
+  ["android-fixture"] = (gradleLane("Android + JVM fixture", "android-fixture", "android-jvm")) {
+    steps {
+      report("android-fixture-test-reports", """
+        verification/android-library/build/test-results/jvmTest/TEST-*.xml
+        verification/android-library/build/test-results/testAndroidHostTest/TEST-*.xml
+        build/consumer-reports/android-jvm/test-results/test/TEST-*.xml
+        """)
+    }
+  }
   when (selectedProfile == "android-jvm") {
     ["android"] = (gradleLane("Android build and host tests", "android", selectedProfile)) {
       steps {

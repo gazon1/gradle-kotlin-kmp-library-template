@@ -15,6 +15,7 @@ setup:
 alias help := default
 alias build := gradle::build
 alias android := gradle::android
+alias android-fixture := gradle::android-fixture
 alias api := gradle::api
 alias consumer := gradle::consumer
 alias docs := gradle::docs

@@ -8,6 +8,11 @@ build:
 android:
     ./gradlew --continue verifyAndroidProfile
 
+[doc('Check the Android + JVM fixture and its published artifacts')]
+android-fixture:
+    ./gradlew --continue -PverifyAndroid verifyAndroidProfile
+    ./gradlew --no-configuration-cache -PverifyAndroid -PverifyPublication verifyPublishedLibrary
+
 [doc('Check the public ABI against the profile baseline')]
 api:
     ./gradlew :lib:checkKotlinAbi
