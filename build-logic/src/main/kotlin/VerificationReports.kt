@@ -23,16 +23,29 @@ internal fun File.xmlRoot(): Element =
         .parse(this)
         .documentElement
 
-internal fun File.verifyExecutedTests() {
+internal fun File.verifyExecutedTests() = listOf(this).verifyExecutedTests()
+
+internal fun Collection<File>.verifyExecutedTests() {
+    check(isNotEmpty()) { "Missing required JUnit XML test results." }
+    check(sumOf { it.executedTestCount().toLong() } > 0) {
+        "Expected executed, successful tests in ${joinToString()}"
+    }
+}
+
+private fun File.executedTestCount(): Int {
     check(isFile) { "Missing required JUnit XML report: $this" }
     check(length() > 0) { "Missing required JUnit XML test results. Empty report: $this" }
     val suite = xmlRoot()
+    val tests = suite.getAttribute("tests").toIntOrNull()
+    val skipped = suite.getAttribute("skipped").toIntOrNull()
     check(
         suite.tagName == "testsuite" &&
-            suite.getAttribute("tests").toInt() > suite.getAttribute("skipped").toInt() &&
-            suite.getAttribute("failures").toInt() == 0 &&
-            suite.getAttribute("errors").toInt() == 0,
+            tests != null && tests > 0 &&
+            skipped != null && skipped in 0..tests &&
+            suite.getAttribute("failures").toIntOrNull() == 0 &&
+            suite.getAttribute("errors").toIntOrNull() == 0,
     ) { "Expected executed, successful tests in $this" }
+    return tests - skipped
 }
 
 /** Checks the configured library profile and reports produced by its build. */

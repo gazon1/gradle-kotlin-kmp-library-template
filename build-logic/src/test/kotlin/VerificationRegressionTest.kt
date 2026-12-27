@@ -1,3 +1,4 @@
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -113,6 +114,61 @@ class VerificationRegressionTest {
         val report = checkRejectsReport("mixedReports", "TEST-fixture.NoTests.xml")
 
         report.xmlRoot().getAttribute("tests") shouldBe "0"
+        report.resolveSibling("TEST-fixture.FailingTest.xml").verifyExecutedTests()
+    }
+
+    @Test
+    fun `check accepts a skipped suite beside a successful suite`() {
+        val result =
+            runner(
+                "test-results",
+                "check",
+                "-PpassFixtureTests",
+                "-PfixtureXml=mixedSkipped",
+            ).build()
+
+        result.task(":jvmTest")?.outcome shouldBe TaskOutcome.SUCCESS
+        result.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.SUCCESS
+        val reports = workspace.resolve("build/test-results/jvmTest")
+        reports.resolve("TEST-fixture.FailingTest.xml").toFile().verifyExecutedTests()
+        val skippedReport = reports.resolve("TEST-fixture.SkippedTest.xml").toFile()
+        val skippedSuite = skippedReport.xmlRoot()
+        skippedSuite.getAttribute("tests") shouldBe "1"
+        skippedSuite.getAttribute("skipped") shouldBe "1"
+        shouldThrow<IllegalStateException> { skippedReport.verifyExecutedTests() }
+    }
+
+    @Test
+    fun `check rejects multiple reports when all tests were skipped`() {
+        val result =
+            runner("test-results", "check", "-PpassFixtureTests", "-PfixtureXml=allSkipped")
+                .buildAndFail()
+
+        result.task(":jvmTest")?.outcome shouldBe TaskOutcome.SUCCESS
+        result.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain "Expected executed, successful tests"
+        val reports = workspace.resolve("build/test-results/jvmTest")
+        for (name in listOf("TEST-fixture.FailingTest.xml", "TEST-fixture.SkippedTest.xml")) {
+            result.output shouldContain name
+            val suite = reports.resolve(name).toFile().xmlRoot()
+            suite.getAttribute("tests") shouldBe "1"
+            suite.getAttribute("skipped") shouldBe "1"
+        }
+    }
+
+    @Test
+    fun `check rejects a failed suite beside a successful suite`() {
+        val report = checkRejectsReport("mixedFailure", "TEST-fixture.FailingSuite.xml")
+
+        report.xmlRoot().getAttribute("failures") shouldBe "1"
+        report.resolveSibling("TEST-fixture.FailingTest.xml").verifyExecutedTests()
+    }
+
+    @Test
+    fun `check rejects a suite with an error beside a successful suite`() {
+        val report = checkRejectsReport("mixedError", "TEST-fixture.FailingSuite.xml")
+
+        report.xmlRoot().getAttribute("errors") shouldBe "1"
         report.resolveSibling("TEST-fixture.FailingTest.xml").verifyExecutedTests()
     }
 

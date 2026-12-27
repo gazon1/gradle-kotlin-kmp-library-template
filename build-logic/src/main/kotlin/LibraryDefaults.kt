@@ -92,9 +92,7 @@ internal abstract class VerifyTestResults
             check(successful) {
                 "Required test task $testPath did not complete successfully."
             }
-            val reports = results.files.filter { it.isFile }
-            check(reports.isNotEmpty()) { "Missing required JUnit XML test results." }
-            reports.forEach { it.verifyExecutedTests() }
+            results.files.filter { it.isFile }.verifyExecutedTests()
         }
     }
 
