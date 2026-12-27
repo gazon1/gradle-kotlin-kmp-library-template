@@ -1,5 +1,7 @@
 plugins {
     alias(libs.plugins.android.library)
+    // Align AGP's built-in Kotlin with the version used by the producer.
+    alias(libs.plugins.kotlin.jvm) apply false
 }
 
 android {

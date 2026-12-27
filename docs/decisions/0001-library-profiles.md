@@ -24,19 +24,18 @@ configuration including Compose and UI tests are outside the template's scope.
 
 ## Compatibility policy
 
-The supported build uses Gradle 9.5.1, Kotlin Gradle Plugin 2.4.21, JDK 25 to run
-Gradle and JDK 17 to compile and test. Android additionally uses AGP 9.3.1.
+The supported build uses Gradle 9.8.1, Kotlin Gradle Plugin 2.5.0, JDK 25 to run
+Gradle and JDK 17 to compile and test. Android additionally uses AGP 9.4.1.
 The wrapper and version catalog pin the tested combination. Update the pins together when
 their compatibility ranges require it and run both profiles, ABI checks and published-artifact checks.
 The Kotlin language and API level defaults remain 2.3 independently of the compiler plugin version.
 
-- Kotlin 2.4.21 supports Gradle through 9.7.0 and AGP through 9.3.1.
-  The old Kotlin 2.3.21 pin lists Gradle through 9.3.0 and AGP through 9.0.0.
+- Kotlin 2.5.0 supports Gradle 8.14 through 9.8.1 and AGP 8.8.2 through 9.4.1.
   [Kotlin compatibility table](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html#version-compatibility)
-- Gradle supports running on JDK 25 from 9.1.0. AGP 9.3 requires Gradle 9.5.0 and
+- Gradle supports running on JDK 25 from 9.1.0. AGP 9.4 requires Gradle 9.6.0 and
   JDK 17 or later, and uses Build Tools 36.0.0.
   [Gradle Java compatibility](https://docs.gradle.org/9.5.1/userguide/compatibility.html#java)
-  [AGP 9.3 compatibility](https://developer.android.com/build/releases/agp-9-3-0-release-notes#compatibility)
+  [AGP 9.4 compatibility](https://developer.android.com/build/releases/agp-9-4-0-release-notes#compatibility)
 
 ## Convention boundaries
 

@@ -11,4 +11,13 @@ kotlin {
 
 tasks.named<Test>("jvmTest") {
     enabled = !providers.gradleProperty("skipFixtureTests").isPresent
+    val skipByPredicate = providers.gradleProperty("skipFixtureTestsByPredicate").isPresent
+    onlyIf { !skipByPredicate }
+    systemProperty("failFixtureTest", !providers.gradleProperty("passFixtureTests").isPresent)
+    val xmlMode = providers.gradleProperty("fixtureXml").orNull
+    reports.junitXml.required.set(xmlMode != "missing")
+    if (xmlMode == "empty") {
+        val report = reports.junitXml.outputLocation.file("TEST-fixture.FailingTest.xml")
+        doLast { report.get().asFile.writeText("") }
+    }
 }

@@ -21,6 +21,66 @@ class VerificationRegressionTest {
     }
 
     @Test
+    fun `check rejects stale JVM reports when the test task is skipped`() {
+        val build = runner("test-results", "check", "-PpassFixtureTests", "--configuration-cache")
+        val arguments = build.arguments
+        val initial = build.build()
+        val report =
+            workspace
+                .resolve("build/test-results/jvmTest/TEST-fixture.FailingTest.xml")
+                .toFile()
+
+        initial.task(":jvmTest")?.outcome shouldBe TaskOutcome.SUCCESS
+        initial.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.SUCCESS
+        report.verifyExecutedTests()
+        val previousReport = report.readText()
+
+        val incremental = build.build()
+        incremental.output shouldContain "Reusing configuration cache."
+        incremental.task(":jvmTest")?.outcome shouldBe TaskOutcome.UP_TO_DATE
+        incremental.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.SUCCESS
+
+        val excluded = build.withArguments(arguments + listOf("-x", "jvmTest")).buildAndFail()
+        excluded.task(":jvmTest") shouldBe null
+        excluded.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.FAILED
+        excluded.output shouldContain "Required test task :jvmTest did not complete successfully"
+        report.readText() shouldBe previousReport
+
+        val skipped =
+            build
+                .withArguments(
+                    arguments + "-PskipFixtureTestsByPredicate",
+                ).buildAndFail()
+        skipped.task(":jvmTest")?.outcome shouldBe TaskOutcome.SKIPPED
+        skipped.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.FAILED
+        skipped.output shouldContain "Required test task :jvmTest did not complete successfully"
+        report.readText() shouldBe previousReport
+    }
+
+    @Test
+    fun `check requires nonempty XML even after successful tests`() {
+        val build = runner("test-results", "check", "-PpassFixtureTests")
+        val arguments = build.arguments
+        val report =
+            workspace
+                .resolve("build/test-results/jvmTest/TEST-fixture.FailingTest.xml")
+                .toFile()
+
+        val missing = build.withArguments(arguments + "-PfixtureXml=missing").buildAndFail()
+        missing.task(":jvmTest")?.outcome shouldBe TaskOutcome.SUCCESS
+        missing.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.FAILED
+        missing.output shouldContain "Missing required JUnit XML test results."
+        report.exists() shouldBe false
+
+        val empty = build.withArguments(arguments + "-PfixtureXml=empty").buildAndFail()
+        empty.task(":jvmTest")?.outcome shouldBe TaskOutcome.SUCCESS
+        empty.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.FAILED
+        empty.output shouldContain "Missing required JUnit XML test results."
+        report.exists() shouldBe true
+        report.length() shouldBe 0L
+    }
+
+    @Test
     fun `check fails for a test that ran and wrote a failure report`() {
         val result = runner("test-results", "check").buildAndFail()
 
