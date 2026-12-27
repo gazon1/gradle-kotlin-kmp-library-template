@@ -1,19 +1,21 @@
 pluginManagement {
     repositories {
-        google()
         gradlePluginPortal()
         mavenCentral()
+        if (providers.gradleProperty("verifyAndroid").isPresent) {
+            google()
+        }
     }
 }
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    val groupId = providers.gradleProperty("libraryGroup").orElse("com.example.library").get()
     repositories {
-        val groupId = providers.gradleProperty("libraryGroup").get()
         exclusiveContent {
             forRepository {
                 maven {
-                    url = uri(providers.gradleProperty("libraryRepository").get())
+                    url = uri(providers.gradleProperty("verificationRepository").get())
                     metadataSources {
                         gradleMetadata()
                     }
@@ -24,19 +26,14 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
-        if (providers.gradleProperty("libraryProfile").get() == "android-jvm") {
+        if (providers.gradleProperty("verifyAndroid").isPresent) {
             google()
-        }
-    }
-
-    versionCatalogs {
-        create("libs") {
-            from(files("libs.versions.toml"))
         }
     }
 }
 
 rootProject.name = "published-library-consumer"
-if (providers.gradleProperty("libraryProfile").get() == "android-jvm") {
+include(":jvm")
+if (providers.gradleProperty("verifyAndroid").isPresent) {
     include(":android")
 }

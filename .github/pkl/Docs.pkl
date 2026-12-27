@@ -9,7 +9,7 @@ on = new Mapping {
 }
 permissions = new Mapping {}
 jobs = new Mapping {
-  ["build-docs"] = (Policy.gradleLane("Build documentation", "docs")) {
+  ["build-docs"] = (Policy.gradleLane("Build documentation", "docs", Policy.profile)) {
     `if` = "${{ github.ref == 'refs/heads/main' }}"
     steps {
       new {

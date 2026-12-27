@@ -8,18 +8,44 @@ dependencies {
     implementation(libs.vanniktech.maven.publish)
     implementation(libs.knit.plugin)
     implementation(libs.detekt.plugin)
-    implementation(libs.kover.plugin)
+
+    testImplementation(gradleTestKit())
+    testImplementation(kotlin("test-junit5"))
+    testImplementation(libs.kotest.assertions.core)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
-if (file("../gradle/library-profile.txt").readText().trim() == "android-jvm") {
-    kotlin.sourceSets.named("main") {
-        kotlin.srcDir("src/android/kotlin")
+tasks.processTestResources {
+    from(layout.projectDirectory.dir("../verification/fixtures")) {
+        into("fixtures")
+        exclude("**/.gradle/**", "**/.kotlin/**", "**/build/**")
     }
-    dependencies {
-        implementation(libs.android.gradle.plugin)
+    from(layout.projectDirectory.file("../gradle/libs.versions.toml")) {
+        into("fixtures/coverage/gradle")
     }
-    gradlePlugin.plugins.register("androidLibrary") {
-        id = "kotlin-android-convention"
-        implementationClass = "KotlinAndroidConvention"
+    from(layout.projectDirectory.file("../gradle/libs.versions.toml")) {
+        into("fixtures/test-results/gradle")
     }
+    from(layout.projectDirectory.file("../gradle/libs.versions.toml")) {
+        into("fixtures/dependency-version-policy/gradle")
+    }
+    from(layout.projectDirectory.file("settings.gradle.kts")) {
+        into("fixtures/dependency-version-policy/build-logic")
+    }
+    from(layout.projectDirectory.file("../gradle/wrapper/gradle-wrapper.properties")) {
+        into("fixtures/dependency-version-policy/gradle/wrapper")
+    }
+}
+
+tasks.test {
+    useJUnitPlatform()
+    systemProperty("java.io.tmpdir", temporaryDir.absolutePath)
+    val fixtures =
+        tasks.processTestResources
+            .get()
+            .destinationDir
+            .resolve("fixtures")
+    systemProperty("verification.fixtures", fixtures.absolutePath)
+    systemProperty("verification.gradleInstallation", gradle.gradleHomeDir!!.absolutePath)
+    systemProperty("verification.gradleUserHome", gradle.gradleUserHomeDir.absolutePath)
 }

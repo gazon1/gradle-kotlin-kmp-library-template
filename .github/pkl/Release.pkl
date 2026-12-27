@@ -56,6 +56,7 @@ jobs = new Mapping {
     steps {
       ...preparation
       Policy.gradleSetup
+      when (Policy.profile == "android-jvm") { Policy.androidSdk }
       (releaseStep) {
         env {
           PUBLISH_MAVEN_CENTRAL = "true"

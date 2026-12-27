@@ -31,6 +31,12 @@ hidden gradleSetup = new Dynamic {
   }
 }
 
+hidden androidSdk = new Dynamic {
+  name = "Install Android SDK packages"
+  shell = "bash"
+  run = read("../scripts/install-android-sdk.sh").text
+}
+
 hidden trustedPush = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
 hidden publication = trustedPush + " && vars.RELEASE_ENABLED == 'true'"
 hidden releaseCondition = "${{ needs.ci-gate.result == 'success' && " + publication + " }}"
@@ -48,13 +54,17 @@ class Job {
   steps: Listing<Dynamic>
 }
 
-function gradleLane(label: String, target: String): Job = new {
+function gradleLane(label: String, target: String, selectedProfile: "jvm"|"android-jvm"): Job = new {
   name = label
   steps {
     checkout
     mise
     gradleSetup
-    new { run = "just " + target }
+    when (selectedProfile == "android-jvm") { androidSdk }
+    new {
+      run = (if (selectedProfile == "jvm") "env -u ANDROID_HOME -u ANDROID_SDK_ROOT " else "") +
+        "just " + target
+    }
   }
 }
 
@@ -70,18 +80,19 @@ function report(label: String, paths: String): Dynamic = new {
 }
 
 function lanes(selectedProfile: "jvm"|"android-jvm"): Mapping<String, Job> = new {
-  ["tests"] = (gradleLane("JVM tests and coverage", "test")) {
+  ["tests"] = (gradleLane("JVM tests and coverage", "test", selectedProfile)) {
     steps {
       report("jvm-tests-and-coverage", """
         lib/build/test-results/jvmTest/TEST-*.xml
         examples/build/test-results/test/TEST-*.xml
         build/reports/kover/
+        build-logic/build/test-results/test/TEST-*.xml
         """)
     }
   }
-  ["jvm-build"] = gradleLane("JVM build", "build")
+  ["jvm-build"] = gradleLane("JVM build", "build", selectedProfile)
   when (selectedProfile == "android-jvm") {
-    ["android"] = (gradleLane("Android build and host tests", "android")) {
+    ["android"] = (gradleLane("Android build and host tests", "android", selectedProfile)) {
       steps {
         report("android-host-tests", "lib/build/test-results/testAndroidHostTest/TEST-*.xml")
       }
@@ -95,9 +106,9 @@ function lanes(selectedProfile: "jvm"|"android-jvm"): Mapping<String, Job> = new
       new { run = "just lint" }
     }
   }
-  ["detekt"] = gradleLane("Detekt", "detekt")
-  ["api"] = gradleLane("Binary API validation", "api")
-  ["consumer"] = gradleLane("External consumer", "consumer")
+  ["detekt"] = gradleLane("Detekt", "detekt", selectedProfile)
+  ["api"] = gradleLane("Binary API validation", "api", selectedProfile)
+  ["consumer"] = gradleLane("External consumer", "consumer", selectedProfile)
   ["workflow-validation"] = new {
     name = "Workflow validation"
     steps {

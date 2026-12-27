@@ -26,7 +26,7 @@ jobs:
         cache-provider: basic
         add-job-summary-as-pr-comment: never
         dependency-graph: disabled
-    - run: just docs
+    - run: env -u ANDROID_HOME -u ANDROID_SDK_ROOT just docs
     - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
       with:
         path: docs/public/apidocs

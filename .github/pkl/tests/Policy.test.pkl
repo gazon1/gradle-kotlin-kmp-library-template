@@ -21,6 +21,16 @@ facts {
     Policy.gate(Policy.lanes("android-jvm")).steps.first.run.contains("needs.android.result")
     Policy.gate(Policy.lanes("jvm")).`if` == "${{ always() }}"
     Policy.gate(Policy.lanes("jvm")).permissions.isEmpty
+    Policy.gate(Policy.lanes("android-jvm")).needs.toList().toSet() == Policy.lanes("android-jvm").keys
+    Policy.lanes("jvm")["tests"].steps.any((step) -> step.hasProperty("run") && step.run.contains("env -u ANDROID_HOME -u ANDROID_SDK_ROOT"))
+    Policy.lanes("android-jvm")["android"].steps.any((step) -> step.hasProperty("name") && step.name == "Install Android SDK packages")
+    read("../../../.just/tests/mod.just").text.contains("verifyJvmProfile verifyRegressions")
+    read("../../../.just/gradle/mod.just").text.contains("verifyAndroidProfile")
+    read("../../../.just/gradle/mod.just").text.contains("-PverifyPublication verifyPublishedLibrary")
+  }
+  ["stacked pull requests"] {
+    Build.on["pull_request"] == new Mapping {}
+    Build.on["push"].branches.toList() == List("main")
   }
   ["release isolation"] {
     Build.jobs["release"].needs[0] == "ci-gate"

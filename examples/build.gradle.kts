@@ -1,12 +1,15 @@
 plugins {
-    id("jvm-example-tests")
+    alias(libs.plugins.kotlin.jvm)
     application
+    id("jvm-example-tests")
     id("detekt-convention")
     id("dokka-convention")
 }
 
-tasks.withType<JavaCompile>().configureEach {
-    options.release.set(17)
+kotlin {
+    jvmToolchain {
+        languageVersion.set(JavaLanguageVersion.of(17))
+    }
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {

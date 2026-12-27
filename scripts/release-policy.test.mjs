@@ -322,7 +322,7 @@ test('an interrupted release retries the same deployment without uploading or pr
 test('a Gradle consumer does not inherit release or signing credentials', () => {
   const directory = mkdtempSync(join(tmpdir(), 'consumer-credentials-'));
   const secrets = [
-    'GITHUB_TOKEN', 'GH_TOKEN', 'MAVEN_CENTRAL_USERNAME', 'MAVEN_CENTRAL_PASSWORD',
+    'GITHUB_TOKEN', 'GH_TOKEN', 'MISE_GITHUB_TOKEN', 'MAVEN_CENTRAL_USERNAME', 'MAVEN_CENTRAL_PASSWORD',
     'ORG_GRADLE_PROJECT_mavenCentralUsername', 'ORG_GRADLE_PROJECT_mavenCentralPassword',
     'ORG_GRADLE_PROJECT_signingInMemoryKey', 'ORG_GRADLE_PROJECT_signingInMemoryKeyPassword',
     'ORG_GRADLE_PROJECT_signingInMemoryKeyId',

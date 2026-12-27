@@ -5,4 +5,4 @@ plugins {
 tasks.named<Test>("test") {
     useJUnitPlatform()
 }
-requireTestReports("test")
+requireLibraryTest("test")

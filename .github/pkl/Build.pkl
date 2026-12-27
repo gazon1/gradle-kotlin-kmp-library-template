@@ -5,7 +5,7 @@ import "Policy.pkl"
 name = "CI"
 on = new Mapping {
   ["push"] = new Dynamic { branches { "main" } }
-  ["pull_request"] = new Dynamic { branches { "main" } }
+  ["pull_request"] = new Mapping {}
   ["merge_group"] = new Mapping {}
 }
 
@@ -31,6 +31,7 @@ jobs = new Mapping {
     steps {
       Policy.checkout
       Policy.mise
+      when (Policy.profile == "android-jvm") { Policy.androidSdk }
       new {
         uses = "gradle/actions/dependency-submission"
         with {

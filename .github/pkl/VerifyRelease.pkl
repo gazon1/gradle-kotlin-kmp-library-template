@@ -35,6 +35,7 @@ jobs = new Mapping {
       }
       Policy.mise
       Policy.gradleSetup
+      Policy.androidSdk
       new {
         name = "Run the isolated consumer against JitPack"
         env { JITPACK_VERSION = "${{ inputs.tag }}" }

@@ -6,7 +6,7 @@ build:
 
 [doc('Build the Android AAR and run host tests')]
 android:
-    ./gradlew :lib:assembleAndroidMain :lib:verifyTestAndroidHostTestResults
+    ./gradlew --continue verifyAndroidProfile
 
 [doc('Check the public ABI against the profile baseline')]
 api:
@@ -14,7 +14,7 @@ api:
 
 [doc('Verify the staged publication in a separate Gradle build')]
 consumer:
-    node scripts/check-consumer.mjs
+    ./gradlew --no-configuration-cache -PverifyPublication verifyPublishedLibrary
 
 [doc('Generate Dokka HTML documentation')]
 docs:

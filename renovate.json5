@@ -13,6 +13,10 @@
   "ignoreTests": false,
   "packageRules": [
     {
+      "matchPackageNames": ["com.example.library"],
+      "enabled": false
+    },
+    {
       "description": "Automerge patch updates to the JVM example test assertions after CI gate",
       "matchManagers": ["gradle"],
       "matchPackageNames": ["org.assertj:assertj-core"],

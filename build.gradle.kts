@@ -4,20 +4,16 @@ plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.detekt) apply false
     alias(libs.plugins.kover)
+    id("dependency-version-policy")
+    id("production-coverage-convention")
+    id("verification-convention")
 }
 
 dependencies {
     kover(project(":lib"))
 }
 
-configurations.named("kover") {
-    withDependencies {
-        val projects = map { (it as? ProjectDependency)?.path }.filterNot { it == ":" }
-        check(projects == listOf(":lib")) { "Coverage must include only :lib. Found $projects." }
-    }
-}
-
-tasks.check {
+tasks.named("check") {
     dependsOn("koverVerify")
 }
 

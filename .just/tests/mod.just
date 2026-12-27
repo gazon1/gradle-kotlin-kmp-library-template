@@ -3,7 +3,7 @@ set positional-arguments
 
 [doc('Run JVM and example tests and check production coverage')]
 jvm:
-    ./gradlew :lib:verifyJvmTestResults :examples:verifyTestResults koverVerify koverXmlReport koverHtmlReport
+    ./gradlew --no-configuration-cache -PciProfileLanes verifyJvmProfile verifyRegressions
 
 [doc('Check Kotlin formatting with ktlint')]
 lint: _ktlint

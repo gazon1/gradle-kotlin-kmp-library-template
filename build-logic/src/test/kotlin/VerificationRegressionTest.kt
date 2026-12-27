@@ -1,0 +1,239 @@
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import java.nio.file.Path
+import kotlin.test.Test
+
+class VerificationRegressionTest {
+    @TempDir
+    lateinit var workspace: Path
+
+    @Test
+    fun `check fails when JVM test execution is disabled`() {
+        val result = runner("test-results", "check", "-PskipFixtureTests").buildAndFail()
+
+        result.task(":jvmTest")?.outcome shouldBe TaskOutcome.SKIPPED
+        result.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.FAILED
+    }
+
+    @Test
+    fun `check rejects stale JVM reports when the test task is skipped`() {
+        val build = runner("test-results", "check", "-PpassFixtureTests", "--configuration-cache")
+        val arguments = build.arguments
+        val initial = build.build()
+        val report =
+            workspace
+                .resolve("build/test-results/jvmTest/TEST-fixture.FailingTest.xml")
+                .toFile()
+
+        initial.task(":jvmTest")?.outcome shouldBe TaskOutcome.SUCCESS
+        initial.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.SUCCESS
+        report.verifyExecutedTests()
+        val previousReport = report.readText()
+
+        val incremental = build.build()
+        incremental.output shouldContain "Reusing configuration cache."
+        incremental.task(":jvmTest")?.outcome shouldBe TaskOutcome.UP_TO_DATE
+        incremental.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.SUCCESS
+
+        val excluded = build.withArguments(arguments + listOf("-x", "jvmTest")).buildAndFail()
+        excluded.task(":jvmTest") shouldBe null
+        excluded.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.FAILED
+        excluded.output shouldContain "Required test task :jvmTest did not complete successfully"
+        report.readText() shouldBe previousReport
+
+        val skipped =
+            build
+                .withArguments(
+                    arguments + "-PskipFixtureTestsByPredicate",
+                ).buildAndFail()
+        skipped.task(":jvmTest")?.outcome shouldBe TaskOutcome.SKIPPED
+        skipped.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.FAILED
+        skipped.output shouldContain "Required test task :jvmTest did not complete successfully"
+        report.readText() shouldBe previousReport
+    }
+
+    @Test
+    fun `check requires nonempty XML even after successful tests`() {
+        val build = runner("test-results", "check", "-PpassFixtureTests")
+        val arguments = build.arguments
+        val report =
+            workspace
+                .resolve("build/test-results/jvmTest/TEST-fixture.FailingTest.xml")
+                .toFile()
+
+        val missing = build.withArguments(arguments + "-PfixtureXml=missing").buildAndFail()
+        missing.task(":jvmTest")?.outcome shouldBe TaskOutcome.SUCCESS
+        missing.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.FAILED
+        missing.output shouldContain "Missing required JUnit XML test results."
+        report.exists() shouldBe false
+
+        val empty = build.withArguments(arguments + "-PfixtureXml=empty").buildAndFail()
+        empty.task(":jvmTest")?.outcome shouldBe TaskOutcome.SUCCESS
+        empty.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.FAILED
+        empty.output shouldContain "Missing required JUnit XML test results."
+        report.exists() shouldBe true
+        report.length() shouldBe 0L
+    }
+
+    @Test
+    fun `test report verification rejects a suite with only skipped tests`() {
+        val result =
+            runner(
+                "test-results",
+                "verifyJvmTestResults",
+                "-PonlySkippedFixtureTest",
+            ).buildAndFail()
+
+        result.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain "No executed test cases"
+    }
+
+    @Test
+    fun `check fails for a test that ran and wrote a failure report`() {
+        val result = runner("test-results", "check").buildAndFail()
+
+        // KGP can defer the failure of the platform Test task to allTests.
+        val failedTasks = result.tasks(TaskOutcome.FAILED).map { it.path }
+        failedTasks.any { it == ":jvmTest" || it == ":allTests" } shouldBe true
+        workspace
+            .resolve("build/test-results/jvmTest/TEST-fixture.FailingTest.xml")
+            .toFile()
+            .xmlRoot()
+            .getElementsByTagName("failure")
+            .item(0)
+            .shouldNotBeNull()
+            .textContent shouldContain "Deliberate fixture failure"
+    }
+
+    @Test
+    fun `ABI validation rejects a removed public function`() {
+        val result = runner("abi", "checkKotlinAbi").buildAndFail()
+
+        result.task(":compileKotlinJvm")?.outcome shouldBe TaskOutcome.SUCCESS
+        result.task(":checkKotlinAbi")?.outcome shouldBe TaskOutcome.FAILED
+    }
+
+    @Test
+    fun `compiler accepts opt-ins added before and after the convention`() {
+        val result = runner("compiler-arguments", "compileKotlinJvm").build()
+
+        result.task(":compileKotlinJvm")?.outcome shouldBe TaskOutcome.SUCCESS
+    }
+
+    @Test
+    fun `Kover refuses to aggregate examples with the production library`() {
+        val result = runner("coverage", "koverVerify").buildAndFail()
+
+        // The guard rejects the dependency graph before Gradle can execute koverVerify.
+        result.output shouldContain
+            "Production coverage must aggregate only :lib. Found [:lib, :examples]."
+    }
+
+    @Test
+    fun `check accepts catalog aliases managed dependencies and toolchain configuration offline`() {
+        val result = runner("dependency-version-policy", "check", "--offline").build()
+
+        result.task(":verifyDependencyVersionPolicy")?.outcome shouldBe TaskOutcome.SUCCESS
+    }
+
+    @Test
+    fun `version policy rejects inline library versions`() {
+        val build = policyRunner()
+        copyPolicySample("inline-library.fixture", "sample/build.gradle.kts")
+        val result = build.buildAndFail()
+
+        result.task(":verifyDependencyVersionPolicy")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain "sample/build.gradle.kts:2: inline dependency version"
+        result.output shouldContain "implementation(\"org.example:library:1.2.3\")"
+        result.output shouldContain "Declare the version in gradle/libs.versions.toml"
+    }
+
+    @Test
+    fun `version policy rejects inline plugin versions`() {
+        val build = policyRunner()
+        copyPolicySample("inline-plugin.fixture", "sample/build.gradle.kts")
+        val result = build.buildAndFail()
+
+        result.task(":verifyDependencyVersionPolicy")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain "sample/build.gradle.kts:2: inline plugin version"
+        result.output shouldContain "id(\"org.example.plugin\") version \"1.2.3\""
+        result.output shouldContain "use the corresponding libs alias"
+    }
+
+    @Test
+    fun `version policy rejects a second catalog`() {
+        val build = policyRunner()
+        val duplicate = workspace.resolve("build-logic/gradle/libs.versions.toml").toFile()
+        duplicate.parentFile.mkdirs()
+        workspace.resolve("gradle/libs.versions.toml").toFile().copyTo(duplicate)
+        val result = build.buildAndFail()
+
+        result.task(":verifyDependencyVersionPolicy")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain
+            "build-logic/gradle/libs.versions.toml: additional Version Catalog"
+    }
+
+    @Test
+    fun `version policy rejects an incorrect build logic catalog import`() {
+        val build = policyRunner()
+        copyPolicySample("wrong-import.fixture", "build-logic/settings.gradle.kts")
+        val result = build.buildAndFail()
+
+        result.task(":verifyDependencyVersionPolicy")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain
+            "build-logic/settings.gradle.kts: import gradle/libs.versions.toml"
+        result.output shouldContain "from(files(\"../gradle/libs.versions.toml\"))"
+    }
+
+    @Test
+    fun `version policy rejects dependency versions in properties files`() {
+        val build = policyRunner()
+        copyPolicySample("alternate-properties.fixture", "sample/gradle.properties")
+        val result = build.buildAndFail()
+
+        result.task(":verifyDependencyVersionPolicy")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain
+            "sample/gradle.properties: alternate version property `libraryVersion`"
+    }
+
+    private fun policyRunner() =
+        runner("dependency-version-policy", "verifyDependencyVersionPolicy", "--offline")
+
+    private fun copyPolicySample(
+        sample: String,
+        target: String,
+    ) {
+        val destination = workspace.resolve(target).toFile()
+        destination.parentFile.mkdirs()
+        workspace.resolve("samples/$sample").toFile().copyTo(destination, overwrite = true)
+    }
+
+    private fun runner(
+        fixture: String,
+        vararg arguments: String,
+    ): GradleRunner {
+        val fixtures = File(System.getProperty("verification.fixtures"))
+        val project = workspace.toFile()
+        fixtures.resolve(fixture).copyRecursively(project)
+
+        return GradleRunner
+            .create()
+            .withProjectDir(project)
+            .withGradleInstallation(File(System.getProperty("verification.gradleInstallation")))
+            .withTestKitDir(File(System.getProperty("verification.gradleUserHome")))
+            .withPluginClasspath()
+            .withArguments(
+                *arguments,
+                "--no-build-cache",
+                "--no-watch-fs",
+                "--max-workers=2",
+                "-Porg.gradle.java.installations.fromEnv=JDK_17",
+                "-Dorg.gradle.java.home=${System.getProperty("java.home")}",
+            )
+    }
+}
