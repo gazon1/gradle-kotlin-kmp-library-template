@@ -95,6 +95,8 @@ Local builds and tests require no publishing credentials.
 
 ## API, coverage, and published-artifact checks
 
+- Root `check` enforces the [dependency version policy](docs/decisions/0002-dependency-version-ownership.md).
+  Run `./gradlew verifyDependencyVersionPolicy` to check the policy on its own.
 - `check` compares the public ABI to the checked-in `api/*.api` dumps using the
   Kotlin Gradle Plugin. For an intentional change, run `./gradlew :lib:updateKotlinAbi`
   or `./gradlew -PverifyAndroid :android-library:updateKotlinAbi`, then review and

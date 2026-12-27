@@ -19,7 +19,7 @@ dependencies {
     implementation("com.example.library:$module:$libraryVersion")
     testImplementation(libs.kotest.assertions.core)
     testImplementation(kotlin("test-junit5"))
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 tasks.test {

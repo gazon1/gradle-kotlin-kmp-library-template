@@ -13,7 +13,7 @@ dependencies {
     testImplementation(gradleTestKit())
     testImplementation(kotlin("test-junit5"))
     testImplementation(libs.kotest.assertions.core)
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 tasks.processTestResources {
@@ -23,6 +23,18 @@ tasks.processTestResources {
     }
     from(layout.projectDirectory.file("../gradle/libs.versions.toml")) {
         into("fixtures/coverage/gradle")
+    }
+    from(layout.projectDirectory.file("../gradle/libs.versions.toml")) {
+        into("fixtures/test-results/gradle")
+    }
+    from(layout.projectDirectory.file("../gradle/libs.versions.toml")) {
+        into("fixtures/dependency-version-policy/gradle")
+    }
+    from(layout.projectDirectory.file("settings.gradle.kts")) {
+        into("fixtures/dependency-version-policy/build-logic")
+    }
+    from(layout.projectDirectory.file("../gradle/wrapper/gradle-wrapper.properties")) {
+        into("fixtures/dependency-version-policy/gradle/wrapper")
     }
 }
 

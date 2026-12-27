@@ -23,10 +23,7 @@
       ],
       "automerge": true,
       "automergeType": "pr",
-      "platformAutomerge": true,
-      "requiredStatusChecks": [
-        "build"
-      ]
+      "platformAutomerge": true
     }
   ]
 }

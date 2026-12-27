@@ -5,7 +5,7 @@ plugins {
 kotlin {
     sourceSets.jvmTest.dependencies {
         implementation(kotlin("test-junit5"))
-        runtimeOnly("org.junit.platform:junit-platform-launcher")
+        runtimeOnly(libs.junit.platform.launcher)
     }
 }
 

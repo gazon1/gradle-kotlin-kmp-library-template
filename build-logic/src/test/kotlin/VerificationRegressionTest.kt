@@ -61,6 +61,85 @@ class VerificationRegressionTest {
             "Production coverage must aggregate only :lib. Found [:lib, :examples]."
     }
 
+    @Test
+    fun `check accepts catalog aliases managed dependencies and toolchain configuration offline`() {
+        val result = runner("dependency-version-policy", "check", "--offline").build()
+
+        result.task(":verifyDependencyVersionPolicy")?.outcome shouldBe TaskOutcome.SUCCESS
+    }
+
+    @Test
+    fun `version policy rejects inline library versions`() {
+        val build = policyRunner()
+        copyPolicySample("inline-library.fixture", "sample/build.gradle.kts")
+        val result = build.buildAndFail()
+
+        result.task(":verifyDependencyVersionPolicy")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain "sample/build.gradle.kts:2: inline dependency version"
+        result.output shouldContain "implementation(\"org.example:library:1.2.3\")"
+        result.output shouldContain "Declare the version in gradle/libs.versions.toml"
+    }
+
+    @Test
+    fun `version policy rejects inline plugin versions`() {
+        val build = policyRunner()
+        copyPolicySample("inline-plugin.fixture", "sample/build.gradle.kts")
+        val result = build.buildAndFail()
+
+        result.task(":verifyDependencyVersionPolicy")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain "sample/build.gradle.kts:2: inline plugin version"
+        result.output shouldContain "id(\"org.example.plugin\") version \"1.2.3\""
+        result.output shouldContain "use the corresponding libs alias"
+    }
+
+    @Test
+    fun `version policy rejects a second catalog`() {
+        val build = policyRunner()
+        val duplicate = workspace.resolve("build-logic/gradle/libs.versions.toml").toFile()
+        duplicate.parentFile.mkdirs()
+        workspace.resolve("gradle/libs.versions.toml").toFile().copyTo(duplicate)
+        val result = build.buildAndFail()
+
+        result.task(":verifyDependencyVersionPolicy")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain
+            "build-logic/gradle/libs.versions.toml: additional Version Catalog"
+    }
+
+    @Test
+    fun `version policy rejects an incorrect build logic catalog import`() {
+        val build = policyRunner()
+        copyPolicySample("wrong-import.fixture", "build-logic/settings.gradle.kts")
+        val result = build.buildAndFail()
+
+        result.task(":verifyDependencyVersionPolicy")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain
+            "build-logic/settings.gradle.kts: import gradle/libs.versions.toml"
+        result.output shouldContain "from(files(\"../gradle/libs.versions.toml\"))"
+    }
+
+    @Test
+    fun `version policy rejects dependency versions in properties files`() {
+        val build = policyRunner()
+        copyPolicySample("alternate-properties.fixture", "sample/gradle.properties")
+        val result = build.buildAndFail()
+
+        result.task(":verifyDependencyVersionPolicy")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain
+            "sample/gradle.properties: alternate version property `libraryVersion`"
+    }
+
+    private fun policyRunner() =
+        runner("dependency-version-policy", "verifyDependencyVersionPolicy", "--offline")
+
+    private fun copyPolicySample(
+        sample: String,
+        target: String,
+    ) {
+        val destination = workspace.resolve(target).toFile()
+        destination.parentFile.mkdirs()
+        workspace.resolve("samples/$sample").toFile().copyTo(destination, overwrite = true)
+    }
+
     private fun runner(
         fixture: String,
         vararg arguments: String,

@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.spotless) apply false
     alias(libs.plugins.detekt) apply false
     alias(libs.plugins.kover)
+    id("dependency-version-policy")
     id("production-coverage-convention")
     id("verification-convention")
 }
