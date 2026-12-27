@@ -37,9 +37,10 @@ kotlin {
     }
 }
 
-val testLauncher = javaToolchains.launcherFor {
-    languageVersion.set(JavaLanguageVersion.of(17))
-}
+val testLauncher =
+    javaToolchains.launcherFor {
+        languageVersion.set(JavaLanguageVersion.of(17))
+    }
 
 tasks.withType<Test>().configureEach {
     javaLauncher.convention(testLauncher)

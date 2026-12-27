@@ -4,8 +4,8 @@
 
 The template supports exactly two profiles. Both publish Kotlin Multiplatform metadata
 and use JDK 17 toolchains for compilation and tests, with Java 17 JVM bytecode.
-The checked Gradle runtime is JDK 25. The README badge describes the published JVM target,
-while `.java-version` and CI select the Gradle runtime.
+The checked Gradle runtime is JDK 21. The README badge describes the published JVM target,
+while `mise.toml` selects the Gradle runtime and the JDK 17 toolchain.
 
 | Contract | JVM-only | Android + JVM |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ configuration including Compose and UI tests are outside the template's scope.
 
 ## Compatibility policy
 
-The supported build uses Gradle 9.8.1, Kotlin Gradle Plugin 2.5.0, JDK 25 to run
+The supported build uses Gradle 9.8.1, Kotlin Gradle Plugin 2.5.0, JDK 21 to run
 Gradle and JDK 17 to compile and test. Android additionally uses AGP 9.4.1.
 The wrapper and version catalog pin the tested combination. Update the pins together when
 their compatibility ranges require it and run both profiles, ABI checks and published-artifact checks.
@@ -32,17 +32,17 @@ The Kotlin language and API level defaults remain 2.3 independently of the compi
 
 - Kotlin 2.5.0 supports Gradle 8.14 through 9.8.1 and AGP 8.8.2 through 9.4.1.
   [Kotlin compatibility table](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html#version-compatibility)
-- Gradle supports running on JDK 25 from 9.1.0. AGP 9.4 requires Gradle 9.6.0 and
+- Gradle supports running on JDK 21 from 8.5. AGP 9.4 requires Gradle 9.6.0 and
   JDK 17 or later, and uses Build Tools 36.0.0.
-  [Gradle Java compatibility](https://docs.gradle.org/9.5.1/userguide/compatibility.html#java)
+  [Gradle Java compatibility](https://docs.gradle.org/9.8.1/userguide/compatibility.html#java)
   [AGP 9.4 compatibility](https://developer.android.com/build/releases/agp-9-4-0-release-notes#compatibility)
 
 ## Convention boundaries
 
 - The profile plugins share Kotlin compiler, explicit API, test execution/reporting and
   ABI validation defaults. Apply exactly one profile to a library.
-- Detekt, Spotless and Dokka are baseline conventions in the template library and can be
-  applied separately. The published library baseline includes only dependencies that its
+- Detekt and Dokka are baseline conventions in the template library and can be
+  applied separately. Standalone ktlint handles formatting. The published library baseline includes only dependencies that its
   code uses or Kotlin supplies by default. Test tools belong on test configurations.
 - Netty, serialization, Knit (for Markdown snippets), and Maven Central publication are
   opt-ins. Local publication verification uses an isolated Maven repository and requires

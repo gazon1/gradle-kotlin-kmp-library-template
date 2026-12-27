@@ -3,12 +3,17 @@ plugins {
 }
 
 val verifyAndroid = providers.gradleProperty("verifyAndroid").isPresent
-val module = if (verifyAndroid) "android-library" else "lib"
+val groupId = providers.gradleProperty("libraryGroup").orElse("com.example.library").get()
+val module =
+    providers
+        .gradleProperty("libraryArtifact")
+        .orElse(if (verifyAndroid) "android-library" else "lib")
+        .get()
 val libraryVersion = providers.gradleProperty("libraryVersion").get()
 
 kotlin {
     jvmToolchain(17)
-    if (verifyAndroid) {
+    if (module == "android-library") {
         sourceSets.test {
             kotlin.setSrcDirs(listOf("src/androidProfileTest/kotlin"))
         }
@@ -16,7 +21,7 @@ kotlin {
 }
 
 dependencies {
-    implementation("com.example.library:$module:$libraryVersion")
+    implementation("$groupId:$module:$libraryVersion")
     testImplementation(libs.kotest.assertions.core)
     testImplementation(kotlin("test-junit5"))
     testRuntimeOnly(libs.junit.platform.launcher)

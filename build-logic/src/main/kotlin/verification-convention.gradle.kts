@@ -59,65 +59,93 @@ val jvmModel =
         "jvmTest XML" to "true",
     )
 
+val androidModel =
+    jvmModel +
+        mapOf(
+            "targets" to "android, jvm, metadata",
+            "source sets" to
+                "androidHostTest, androidMain, commonMain, commonTest, jvmMain, jvmTest",
+            "AGP plugin" to "true",
+            "AGP classpath" to "true",
+            "Android host task" to "true",
+            "testAndroidHostTest JDK" to "17",
+            "testAndroidHostTest XML" to "true",
+        )
+val libraryProfile = file("gradle/library-profile.txt").readText().trim()
+val androidLibrary = libraryProfile == "android-jvm"
+val androidFixture = providers.gradleProperty("verifyAndroid").isPresent
+val includesAndroid = androidLibrary || androidFixture
+val libraryModel = if (androidLibrary) androidModel else jvmModel
+val jvmLibraryModel = libraryModel.filterKeys { !it.startsWith("testAndroidHostTest ") }
+val librarySuite = "TEST-com.example.library.CalculatorTest.xml"
+
 private val verifyJvm =
     tasks.register<VerifyProfile>("verifyJvmProfile") {
         group = "verification"
-        description =
-            "Builds and verifies the JVM-only profile and its production coverage reports."
-        dependsOn(":build", ":lib:build", ":examples:build", ":docs:build")
-        dependsOn(":koverXmlReport", ":koverHtmlReport")
-        expectedModel.set(jvmModel)
+        description = "Verifies JVM tests and production coverage for the library profile."
+        dependsOn(
+            ":lib:verifyJvmTestResults",
+            ":examples:verifyTestResults",
+            ":verifyDependencyVersionPolicy",
+            ":koverVerify",
+            ":koverXmlReport",
+            ":koverHtmlReport",
+        )
+        if (!androidLibrary && !providers.gradleProperty("ciProfileLanes").isPresent) {
+            dependsOn(":build", ":lib:build", ":examples:build", ":docs:build")
+        }
+        expectedModel.set(jvmLibraryModel)
         testResults.from(
-            project(":lib").layout.buildDirectory.file(
-                "test-results/jvmTest/TEST-com.example.library.CalculatorTest.xml",
-            ),
+            project(":lib").layout.buildDirectory.file("test-results/jvmTest/$librarySuite"),
         )
         coverageXml.set(layout.buildDirectory.file("reports/kover/report.xml"))
         coverageHtml.set(layout.buildDirectory.file("reports/kover/html/index.html"))
     }
 
-val includesAndroid = providers.gradleProperty("verifyAndroid").isPresent
-gradle.projectsEvaluated {
-    verifyJvm.configure {
-        actualModel.set(project(":lib").profileModel(listOf("jvmTest")))
-    }
-    if (includesAndroid) {
-        tasks.named<VerifyProfile>("verifyAndroidProfile") {
-            val jvm = project(":lib").profileModel(listOf("jvmTest")).mapKeys { ":lib ${it.key}" }
-            val android =
-                project(
-                    ":android-library",
-                ).profileModel(listOf("jvmTest", "testAndroidHostTest"))
-            actualModel.set(jvm + android)
-        }
-    }
-}
 if (includesAndroid) {
     tasks.register<VerifyProfile>("verifyAndroidProfile") {
         group = "verification"
-        description = "Builds and verifies the Android + JVM profile, ABI, and host test reports."
-        dependsOn(":android-library:build")
-        val androidModel =
-            jvmModel +
-                mapOf(
-                    "targets" to "android, jvm, metadata",
-                    "source sets" to
-                        "androidHostTest, androidMain, commonMain, commonTest, jvmMain, jvmTest",
-                    "AGP plugin" to "true",
-                    "AGP classpath" to "true",
-                    "Android host task" to "true",
-                    "testAndroidHostTest JDK" to "17",
-                    "testAndroidHostTest XML" to "true",
-                )
-        expectedModel.set(jvmModel.mapKeys { ":lib ${it.key}" } + androidModel)
-        val build = project(":android-library").layout.buildDirectory
-        val commonSuite = "TEST-com.example.verification.ProfileProbeTest.xml"
-        val androidSuite = "TEST-com.example.verification.AndroidProfileProbeTest.xml"
-        testResults.from(
-            build.file("test-results/jvmTest/$commonSuite"),
-            build.file("test-results/testAndroidHostTest/$commonSuite"),
-            build.file("test-results/testAndroidHostTest/$androidSuite"),
-        )
+        description =
+            "Verifies the Android target and requires successful Android host test reports."
+        if (androidFixture) {
+            dependsOn(":android-library:build")
+            expectedModel.set(jvmLibraryModel.mapKeys { ":lib ${it.key}" } + androidModel)
+            val build = project(":android-library").layout.buildDirectory
+            val commonSuite = "TEST-com.example.verification.ProfileProbeTest.xml"
+            val androidSuite = "TEST-com.example.verification.AndroidProfileProbeTest.xml"
+            testResults.from(
+                build.file("test-results/jvmTest/$commonSuite"),
+                build.file("test-results/testAndroidHostTest/$commonSuite"),
+                build.file("test-results/testAndroidHostTest/$androidSuite"),
+            )
+        } else {
+            dependsOn(":lib:assembleAndroidMain", ":lib:verifyTestAndroidHostTestResults")
+            expectedModel.set(androidModel)
+            testResults.from(
+                project(
+                    ":lib",
+                ).layout.buildDirectory.file("test-results/testAndroidHostTest/$librarySuite"),
+            )
+        }
+    }
+}
+
+gradle.projectsEvaluated {
+    val lib = project(":lib")
+    val jvm = lib.profileModel(listOf("jvmTest"))
+    verifyJvm.configure { actualModel.set(jvm) }
+    if (includesAndroid) {
+        tasks.named<VerifyProfile>("verifyAndroidProfile") {
+            val testTasks = listOf("jvmTest", "testAndroidHostTest")
+            actualModel.set(
+                if (androidFixture) {
+                    jvm.mapKeys { ":lib ${it.key}" } +
+                        project(":android-library").profileModel(testTasks)
+                } else {
+                    lib.profileModel(testTasks)
+                },
+            )
+        }
     }
 }
 
@@ -128,7 +156,8 @@ tasks.register("verifyRegressions") {
 }
 
 if (providers.gradleProperty("verifyPublication").isPresent) {
-    val producer = if (includesAndroid) ":android-library" else ":lib"
+    val artifactId = if (androidFixture) "android-library" else "lib"
+    val producer = ":$artifactId"
     val publish = "$producer:publishAllPublicationsToVerificationRepository"
     val profile = verificationProfileName(includesAndroid)
     val work = layout.buildDirectory.dir("$VERIFICATION_WORK_DIR/$profile")
@@ -139,6 +168,7 @@ if (providers.gradleProperty("verifyPublication").isPresent) {
             description = "Verifies Maven artifacts and builds the standalone consumer fixture."
             dependsOn(publish)
             android.set(includesAndroid)
+            artifact.set(artifactId)
             repository.set(work.map { it.dir("maven") })
             consumerSources.set(layout.projectDirectory.dir("verification/consumer"))
             catalog.set(layout.projectDirectory.file("gradle/libs.versions.toml"))

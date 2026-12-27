@@ -1,29 +1,27 @@
 {
-  // https://www.augmentedmind.de/2023/07/30/renovate-bot-cheat-sheet/
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended",
-    ":rebaseStalePrs"
-  ],
-  "labels": [
-    "dependencies"
-  ],
+  "extends": ["config:recommended", ":rebaseStalePrs"],
+  "labels": ["dependencies"],
+  "enabledManagers": ["gradle", "gradle-wrapper", "github-actions", "mise", "npm"],
+  "ignorePaths": [".github/workflows/**", "**/node_modules/**"],
+  "github-actions": {
+    "managerFilePatterns": ["/^\\.github\\/pkl\\/actions\\.lock\\.yml$/"],
+    "pinDigests": true
+  },
+  "automerge": false,
+  "platformAutomerge": false,
+  "ignoreTests": false,
   "packageRules": [
     {
-      "matchPackageNames": [
-        "com.example.library"
-      ],
+      "matchPackageNames": ["com.example.library"],
       "enabled": false
     },
     {
-      "description": "Automatically merge minor and patch-level updates",
-      "matchUpdateTypes": [
-        "patch",
-        "digest"
-      ],
-      "automerge": true,
-      "automergeType": "pr",
-      "platformAutomerge": true
+      "description": "Automerge patch updates to the JVM example test assertions after CI gate",
+      "matchManagers": ["gradle"],
+      "matchPackageNames": ["org.assertj:assertj-core"],
+      "matchUpdateTypes": ["patch"],
+      "automerge": true
     }
   ]
 }

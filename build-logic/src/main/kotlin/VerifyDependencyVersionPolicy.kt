@@ -213,7 +213,7 @@ private fun hasVersion(
             setOf(
                 "verification/consumer/jvm/build.gradle.kts",
                 "verification/consumer/android/build.gradle.kts",
-            ) && parts[0] == "com.example.library" && parts[2] == "\$libraryVersion"
+            ) && parts == listOf("\$groupId", "\$module", "\$libraryVersion")
     val forwardedPluginVersion = call == "useModule" && parts[2] == "\${requested.version}"
     return !ownPublication && !forwardedPluginVersion
 }

@@ -1,6 +1,6 @@
 # Kotlin Multiplatform Library Template
 
-[![Build Status](https://img.shields.io/github/actions/workflow/status/kpavlov/gradle-kotlin-kmp-library-template/build.yml?branch=main)](https://github.com/kpavlov/gradle-kotlin-kmp-library-template/actions)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/gazon1/gradle-kotlin-kmp-library-template/build.yml?branch=main)](https://github.com/gazon1/gradle-kotlin-kmp-library-template/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.5-blue.svg?logo=kotlin)](https://kotlinlang.org)
 [![JVM bytecode](https://img.shields.io/badge/JVM%20bytecode-17-green.svg)](https://jdk.java.net/17/)
@@ -9,17 +9,21 @@ Template for creating Kotlin Multiplatform libraries with testing, code quality,
 
 ## Quick start
 
-Install JDK 25 for Gradle and JDK 17 for compilation and tests. Set `JAVA_HOME`
-to JDK 25. Set `JDK_17` to your JDK 17 installation if Gradle does not already detect it.
+Install [mise](https://mise.jdx.dev/getting-started.html) and trust this checkout. Mise supplies
+the JDK 21 Gradle runtime, the JDK 17 toolchain, and the pinned CLI tools.
 
 ```bash
-./gradlew build
+mise exec -- just setup
+mise exec -- just build test
 ```
+
+Run the commands below in a mise-activated shell, or prefix them with `mise exec --`.
 
 ## Choose a library profile
 
-Apply one profile in your library module. The [profile ADR](docs/decisions/0001-library-profiles.md)
-lists the supported source sets, publications, and toolchain versions.
+Apply exactly one profile plugin in your library module. Set `gradle/library-profile.txt` to
+the matching profile so that Pkl and the verification tasks select the same checks. The
+[profile ADR](docs/decisions/0001-library-profiles.md) lists the supported contracts.
 
 ### JVM-only
 
@@ -39,9 +43,10 @@ The original `kotlin-convention` ID also selects this profile.
 
 ### Android + JVM
 
-Add `google()` to both `pluginManagement.repositories` and
-`dependencyResolutionManagement.repositories` in settings. Install Android SDK
-Platform 36 and Build Tools 36.0.0, and point `ANDROID_HOME` to the SDK.
+Set `gradle/library-profile.txt` to `android-jvm`. Settings then enable the Google repository.
+Install the Android platform and build tools declared in `gradle/libs.versions.toml`, and point
+`ANDROID_HOME` to the SDK. Replace the JVM profile plugin in `lib/build.gradle.kts`
+with the three profile declarations below and keep the other library plugins.
 
 ```kotlin
 plugins {
@@ -62,8 +67,9 @@ Use `androidMain` for Android code and `androidHostTest` for Android unit tests.
 The Android and JVM tests both run `commonTest`. The Android compilation and
 `testAndroidHostTest` run as part of `check`, with no emulator required.
 
-The repository keeps its Android verification fixture opt-in. Run
-`./gradlew -PverifyAndroid :android-library:check` to try it.
+Regenerate workflows with `just workflows` and run `just android api consumer`.
+The repository also keeps its Android verification fixture opt-in. Run
+`./gradlew -PverifyAndroid :android-library:check` to try it with the JVM-only sample.
 
 ## Compiler and optional conventions
 
@@ -85,7 +91,9 @@ Use `explicitApiWarning()` or set `explicitApi` to
 `org.jetbrains.kotlin.gradle.dsl.ExplicitApiMode.Disabled` to change the explicit
 API policy. Keep JVM targets and toolchains aligned if you override the Java baseline.
 
-Detekt, Spotless, and Dokka are available through their respective conventions.
+Standalone ktlint owns formatting (`just lint`, `just format`). Detekt owns semantic analysis
+(`just detekt`). Kotlin formatting uses the 100-column policy in `.editorconfig`.
+Dokka remains available through its convention.
 Add `id("netty-convention")` for the Netty test setup. To use Kotlin
 serialization, apply `alias(libs.plugins.kotlin.serialization)` and add
 `implementation(libs.kotlinx.serialization.json)` to the source set that uses it.
@@ -110,27 +118,38 @@ Local builds and tests require no publishing credentials.
 - Run `./gradlew verifyJvmProfile` or `./gradlew -PverifyAndroid verifyAndroidProfile`
   to build a profile and verify its test reports. The JVM check also verifies the
   production coverage reports.
-- Run `./gradlew -PverifyPublication verifyPublishedLibrary` to stage the JVM
-  publication in a temporary Maven repository and build an independent JVM consumer.
-  Add `-PverifyAndroid` to stage the Android + JVM publication, run its JVM smoke
-  test, and compile an Android consumer against the published AAR. Both consumer
+- Run `just consumer` or `./gradlew -PverifyPublication verifyPublishedLibrary` to stage
+  the selected library profile and build an independent consumer. With the JVM-only sample,
+  add `-PverifyAndroid` to stage the Android + JVM fixture, run its JVM smoke test,
+  and compile an Android consumer against its AAR. Both consumer
   builds verify KMP metadata, variant selection, and compile and runtime dependencies.
   Gradle removes the staging repository and consumer workspace after the run.
   Consumer test reports are retained in `build/consumer-reports/`.
 - Run `./gradlew verifyRegressions` to execute the TestKit fixtures for required
   reports, failing tests, ABI, compiler arguments, and the production coverage boundary.
-- CI runs both profile checks and retains the producer test reports even when a
-  build fails. In GitHub branch rules, select `Build (jvm)` and
-  `Build (android-jvm)` to require both jobs before merging.
-- The Android CI job sets up the SDK command-line tools and accepts SDK licenses
-  before installing the required packages.
+- Make **CI gate** a required status check for `main`. It requires every lane for the
+  selected profile, including the Android lane for `android-jvm`. Test report uploads are
+  best-effort and the verification tasks fail when required reports are absent.
+- Android jobs install the Android SDK packages declared in the catalog using the runner's SDK tools.
 - The `dependency-submission` job requires Dependency Graph to be enabled in
   the repository's **Settings → Advanced Security**.
   [GitHub instructions](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/enable-dependency-graph)
 
+## CI tools and releases
+
+Run `just` to list local recipes. Use `just workflows workflows-check` to regenerate and verify
+workflows from Pkl. The action lock registry is the source of GitHub Actions SHAs. Use
+`just release-policy release-dry-run` to test release behavior and preview the next version.
+Review major updates against the [Kotlin compatibility table](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html)
+and run both profile and consumer checks before merging. The Gradle Wrapper owns the Gradle version,
+the catalog owns Gradle dependencies, and `package-lock.json` pins Node's dependency graph.
+
+Publication is opt-in. See the [release runbook](docs/releasing.md) for Maven Central and JitPack
+configuration, verification, and recovery.
+
 ## Project structure
 
-- `lib/` — JVM-only sample library
+- `lib/` — Library sample, initially JVM-only
 - `examples/` — JVM usage examples
 - `docs/` — Dokka aggregation and architectural decisions
 - `build-logic/` — Convention plugins

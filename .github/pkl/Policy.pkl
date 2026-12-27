@@ -1,0 +1,151 @@
+module Policy
+
+hidden profile: "jvm"|"android-jvm" = read("../../gradle/library-profile.txt").text.trim()
+
+hidden const runner = "ubuntu-24.04"
+hidden checkout = new Dynamic {
+  uses = "actions/checkout"
+  with {
+    `persist-credentials` = false
+  }
+}
+hidden fullCheckout = (checkout) {
+  with {
+    `fetch-depth` = 0
+  }
+}
+
+hidden mise = new Dynamic {
+  uses = "jdx/mise-action"
+  with {
+    version = "2026.11.0"
+  }
+}
+
+hidden gradleSetup = new Dynamic {
+  uses = "gradle/actions/setup-gradle"
+  with {
+    `cache-provider` = "basic"
+    `add-job-summary-as-pr-comment` = "never"
+    `dependency-graph` = "disabled"
+  }
+}
+
+hidden androidSdk = new Dynamic {
+  name = "Install Android SDK packages"
+  shell = "bash"
+  run = read("../scripts/install-android-sdk.sh").text
+}
+
+hidden trustedPush = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+hidden publication = trustedPush + " && vars.RELEASE_ENABLED == 'true'"
+hidden releaseCondition = "${{ needs.ci-gate.result == 'success' && " + publication + " }}"
+
+class Job {
+  name: String
+  `runs-on` = runner
+  `timeout-minutes` = 20
+  `if`: String?
+  permissions: Mapping<String, String> = new { ["contents"] = "read" }
+  needs: Listing<String>?
+  environment: Dynamic?
+  outputs: Mapping<String, String>?
+  concurrency: Dynamic?
+  steps: Listing<Dynamic>
+}
+
+function gradleLane(label: String, target: String, selectedProfile: "jvm"|"android-jvm"): Job = new {
+  name = label
+  steps {
+    checkout
+    mise
+    gradleSetup
+    when (selectedProfile == "android-jvm") { androidSdk }
+    new {
+      run = (if (selectedProfile == "jvm") "env -u ANDROID_HOME -u ANDROID_SDK_ROOT " else "") +
+        "just " + target
+    }
+  }
+}
+
+function report(label: String, paths: String): Dynamic = new {
+  uses = "actions/upload-artifact"
+  `if` = "${{ !cancelled() }}"
+  `continue-on-error` = true
+  with {
+    name = label
+    path = paths
+    `if-no-files-found` = "warn"
+  }
+}
+
+function lanes(selectedProfile: "jvm"|"android-jvm"): Mapping<String, Job> = new {
+  ["tests"] = (gradleLane("JVM tests and coverage", "test", selectedProfile)) {
+    steps {
+      report("jvm-tests-and-coverage", """
+        lib/build/test-results/jvmTest/TEST-*.xml
+        examples/build/test-results/test/TEST-*.xml
+        build/reports/kover/
+        build-logic/build/test-results/test/TEST-*.xml
+        """)
+    }
+  }
+  ["jvm-build"] = gradleLane("JVM build", "build", selectedProfile)
+  when (selectedProfile == "android-jvm") {
+    ["android"] = (gradleLane("Android build and host tests", "android", selectedProfile)) {
+      steps {
+        report("android-host-tests", "lib/build/test-results/testAndroidHostTest/TEST-*.xml")
+      }
+    }
+  }
+  ["ktlint"] = new {
+    name = "ktlint"
+    steps {
+      checkout
+      mise
+      new { run = "just lint" }
+    }
+  }
+  ["detekt"] = gradleLane("Detekt", "detekt", selectedProfile)
+  ["api"] = gradleLane("Binary API validation", "api", selectedProfile)
+  ["consumer"] = gradleLane("External consumer", "consumer", selectedProfile)
+  ["workflow-validation"] = new {
+    name = "Workflow validation"
+    steps {
+      checkout
+      mise
+      new { run = "just workflows-check" }
+    }
+  }
+  ["release-policy"] = new {
+    name = "Release policy"
+    steps {
+      fullCheckout
+      mise
+      new { run = "just release-policy" }
+      new {
+        run = "node scripts/lint-commits.mjs"
+      }
+    }
+  }
+}
+
+function gate(required: Mapping<String, Job>): Job = new {
+  name = "CI gate"
+  `if` = "${{ always() }}"
+  permissions = new Mapping {}
+  needs = new Listing {
+    for (job in required.keys) { job }
+  }
+  steps {
+    new {
+      name = "Require every CI lane to succeed"
+      shell = "bash"
+      run =
+        read("../scripts/ci-gate.sh").text.trim() + "\n\n" +
+        "require_success " + required.keys.toList()
+          .map((job) -> "'\(job)=${{ needs.\(job).result }}'")
+          .join(" ")
+    }
+  }
+}

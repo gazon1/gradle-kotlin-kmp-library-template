@@ -11,7 +11,10 @@ public class Calculator {
      * @param b The second number.
      * @return The sum of the two numbers.
      */
-    public fun add(a: Double, b: Double): Double = a + b
+    public fun add(
+        a: Double,
+        b: Double,
+    ): Double = a + b
 
     /**
      * Subtracts the second number from the first.
@@ -20,7 +23,10 @@ public class Calculator {
      * @param b The second number to subtract from the first.
      * @return The difference between the two numbers.
      */
-    public fun subtract(a: Double, b: Double): Double = a - b
+    public fun subtract(
+        a: Double,
+        b: Double,
+    ): Double = a - b
 
     /**
      * Multiplies two numbers.
@@ -29,7 +35,10 @@ public class Calculator {
      * @param b The second number.
      * @return The product of the two numbers.
      */
-    public fun multiply(a: Double, b: Double): Double = a * b
+    public fun multiply(
+        a: Double,
+        b: Double,
+    ): Double = a * b
 
     /**
      * Divides the first number by the second.
@@ -39,7 +48,10 @@ public class Calculator {
      * @return The quotient of the division.
      * @throws IllegalArgumentException if the divisor is zero.
      */
-    public fun divide(a: Double, b: Double): Double {
+    public fun divide(
+        a: Double,
+        b: Double,
+    ): Double {
         require(b != 0.0) { "Cannot divide by zero" }
         return a / b
     }
@@ -64,7 +76,10 @@ public class Calculator {
      * @return The base raised to the power of the exponent.
      */
     @Suppress("ReturnCount")
-    public fun power(base: Double, exponent: Double): Double {
+    public fun power(
+        base: Double,
+        exponent: Double,
+    ): Double {
         // Simple implementation for integer exponents
         if (exponent == 0.0) return 1.0
         if (exponent < 0) return 1.0 / power(base, -exponent)

@@ -2,6 +2,7 @@ import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.KotlinMultiplatform
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import com.vanniktech.maven.publish.SourcesJar
+import groovy.json.JsonOutput
 import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
 import org.gradle.jvm.tasks.Jar
 
@@ -23,7 +24,8 @@ tasks.register<Jar>(name = "dokkaJavadocJar") {
 afterEvaluate {
     tasks.withType<Jar>().matching { it.name.endsWith("SourcesJar") }.configureEach {
         eachFile {
-            val prefixes = listOf("commonMain/", "jvmMain/", "jvmTest/", "commonTest/", "androidMain/")
+            val prefixes =
+                listOf("commonMain/", "jvmMain/", "jvmTest/", "commonTest/", "androidMain/")
             for (prefix in prefixes) {
                 if (path.startsWith(prefix)) {
                     path = path.removePrefix(prefix)
@@ -35,19 +37,29 @@ afterEvaluate {
     }
 }
 
+val releaseCommit = providers.gradleProperty("releaseCommit")
 val verificationRepository = providers.gradleProperty("verificationRepository")
 val managedVerification = providers.gradleProperty("verifyPublication").isPresent
+val verificationFixture =
+    layout.projectDirectory.asFile == rootProject.file("verification/android-library")
 if (managedVerification || verificationRepository.isPresent) {
     publishing.repositories.maven {
         name = "verification"
-        url = if (managedVerification) {
-            val includesAndroid = providers.gradleProperty("verifyAndroid").isPresent
-            val profile = verificationProfileName(includesAndroid)
-            rootProject.layout.buildDirectory
-                .dir("$VERIFICATION_WORK_DIR/$profile/maven").get().asFile.toURI()
-        } else {
-            uri(verificationRepository.get())
-        }
+        url =
+            if (managedVerification) {
+                val includesAndroid =
+                    providers.gradleProperty("verifyAndroid").isPresent ||
+                        rootProject.file("gradle/library-profile.txt").readText().trim() ==
+                        "android-jvm"
+                val profile = verificationProfileName(includesAndroid)
+                rootProject.layout.buildDirectory
+                    .dir("$VERIFICATION_WORK_DIR/$profile/maven")
+                    .get()
+                    .asFile
+                    .toURI()
+            } else {
+                uri(verificationRepository.get())
+            }
     }
 }
 if (managedVerification) {
@@ -56,11 +68,42 @@ if (managedVerification) {
     }
 }
 
+val groupId = if (managedVerification) VERIFICATION_GROUP else project.group.toString()
+val artifactId = project.name
+val publicationVersion =
+    if (managedVerification) {
+        VERIFICATION_VERSION
+    } else {
+        project.version
+            .toString()
+    }
+val publicationIdentity =
+    JsonOutput.toJson(
+        mapOf("group" to groupId, "artifact" to artifactId, "version" to publicationVersion),
+    )
+tasks.register("publicationIdentity") {
+    val identity = publicationIdentity
+    inputs.property("identity", identity)
+    val identityFile = layout.buildDirectory.file("publication/identity.json")
+    outputs.file(identityFile)
+    doLast {
+        identityFile.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText(identity)
+        }
+    }
+}
+
 // https://vanniktech.github.io/gradle-maven-publish-plugin/
 configure<MavenPublishBaseExtension> {
-    if (!managedVerification && !verificationRepository.isPresent) {
+    if (releaseCommit.isPresent && !managedVerification && !verificationRepository.isPresent &&
+        !verificationFixture
+    ) {
+        require(!publicationVersion.endsWith("-SNAPSHOT")) {
+            "Central publication requires a release version"
+        }
         signAllPublications()
-        publishToMavenCentral()
+        publishToMavenCentral(automaticRelease = false)
     }
 
     logger.debug(
@@ -71,11 +114,7 @@ configure<MavenPublishBaseExtension> {
         project.name,
         project.description,
     )
-    if (managedVerification) {
-        coordinates(VERIFICATION_GROUP, project.name, VERIFICATION_VERSION)
-    } else {
-        coordinates(project.group.toString(), project.name, project.version.toString())
-    }
+    coordinates(groupId, artifactId, publicationVersion)
     configure(
         KotlinMultiplatform(
             javadocJar = JavadocJar.Dokka("dokkaJavadocJar"),
@@ -86,7 +125,7 @@ configure<MavenPublishBaseExtension> {
     pom {
         name.set(project.name)
         description.set(project.description)
-        url.set("https://github.com/yourusername/kotlin-kmp-library")
+        url.set(providers.gradleProperty("pomUrl"))
         inceptionYear.set("2024")
 
         licenses {
@@ -105,9 +144,9 @@ configure<MavenPublishBaseExtension> {
         }
 
         scm {
-            connection.set("scm:git:git://github.com/yourusername/kotlin-kmp-library.git")
-            developerConnection.set("scm:git:ssh://github.com/yourusername/kotlin-kmp-library.git")
-            url.set("https://github.com/yourusername/kotlin-kmp-library")
+            connection.set(providers.gradleProperty("pomUrl").map { "scm:git:$it.git" })
+            tag.set(releaseCommit)
+            url.set(providers.gradleProperty("pomUrl"))
         }
     }
 }

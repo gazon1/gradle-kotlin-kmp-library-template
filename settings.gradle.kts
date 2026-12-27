@@ -2,7 +2,9 @@ pluginManagement {
     repositories {
         gradlePluginPortal()
         mavenCentral()
-        if (providers.gradleProperty("verifyAndroid").isPresent) {
+        if (providers.gradleProperty("verifyAndroid").isPresent ||
+            file("gradle/library-profile.txt").readText().trim() == "android-jvm"
+        ) {
             google()
         }
     }
@@ -11,7 +13,9 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories {
         mavenCentral()
-        if (providers.gradleProperty("verifyAndroid").isPresent) {
+        if (providers.gradleProperty("verifyAndroid").isPresent ||
+            file("gradle/library-profile.txt").readText().trim() == "android-jvm"
+        ) {
             google()
         }
     }

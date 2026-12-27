@@ -1,6 +1,9 @@
 package com.example.library
 
-public fun Calculator.formatResult(value: Double, decimals: Int = 2): String {
+public fun Calculator.formatResult(
+    value: Double,
+    decimals: Int = 2,
+): String {
     require(decimals >= 0) { "decimals must be non-negative" }
     return "%.${decimals}f".format(value)
 }

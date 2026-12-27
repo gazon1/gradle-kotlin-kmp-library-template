@@ -4,9 +4,16 @@ plugins {
     alias(libs.plugins.kotlin.jvm) apply false
 }
 
+val groupId = providers.gradleProperty("libraryGroup").orElse("com.example.library").get()
+val module = providers.gradleProperty("libraryArtifact").orElse("android-library").get()
+val libraryVersion = providers.gradleProperty("libraryVersion").get()
+
 android {
     namespace = "com.example.consumer"
-    compileSdk = 36
+    compileSdk =
+        libs.versions.android.compile.sdk
+            .get()
+            .toInt()
     defaultConfig {
         minSdk = 26
     }
@@ -16,7 +23,13 @@ android {
     }
 }
 
+androidComponents {
+    onVariants { variant ->
+        val sourceSet = if (module == "android-library") "androidProfile" else "publishedLibrary"
+        checkNotNull(variant.sources.java).addStaticSourceDirectory("src/$sourceSet/java")
+    }
+}
+
 dependencies {
-    val libraryVersion = providers.gradleProperty("libraryVersion").get()
-    implementation("com.example.library:android-library:$libraryVersion")
+    implementation("$groupId:$module:$libraryVersion")
 }

@@ -81,6 +81,19 @@ class VerificationRegressionTest {
     }
 
     @Test
+    fun `test report verification rejects a suite with only skipped tests`() {
+        val result =
+            runner(
+                "test-results",
+                "verifyJvmTestResults",
+                "-PonlySkippedFixtureTest",
+            ).buildAndFail()
+
+        result.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain "Expected executed, successful tests"
+    }
+
+    @Test
     fun `check rejects a report with zero tests after successful JVM execution`() {
         val report = checkRejectsReport("zeroTests", "TEST-fixture.FailingTest.xml")
 
@@ -257,6 +270,7 @@ class VerificationRegressionTest {
                 "--no-build-cache",
                 "--no-watch-fs",
                 "--max-workers=2",
+                "-Porg.gradle.java.installations.fromEnv=JDK_17",
                 "-Dorg.gradle.java.home=${System.getProperty("java.home")}",
             )
     }

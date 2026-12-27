@@ -18,6 +18,9 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
     @get:Input
     abstract val android: Property<Boolean>
 
+    @get:Input
+    abstract val artifact: Property<String>
+
     @get:InputDirectory
     abstract val repository: DirectoryProperty
 
@@ -43,7 +46,7 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
     fun verify() {
         val includesAndroid = android.get()
         val stagedRepository = repository.get().asFile
-        val module = if (includesAndroid) "android-library" else "lib"
+        val module = artifact.get()
         verifyPublishedArtifacts(stagedRepository, module, includesAndroid)
 
         val fixture = stagedRepository.parentFile.resolve("consumer")
@@ -62,9 +65,16 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
                 "--no-configuration-cache",
                 "-PverificationRepository=${stagedRepository.absolutePath}",
                 "-PlibraryVersion=$VERIFICATION_VERSION",
+                "-PlibraryArtifact=$module",
             )
         val suite =
-            if (includesAndroid) "PublishedAndroidProfileJvmTest" else "PublishedLibraryTest"
+            if (module ==
+                "android-library"
+            ) {
+                "PublishedAndroidProfileJvmTest"
+            } else {
+                "PublishedLibraryTest"
+            }
         if (includesAndroid) {
             arguments.add("-PverifyAndroid")
             tasks.addAll(

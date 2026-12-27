@@ -13,3 +13,7 @@ kotlin {
         implementation(libs.kotest.assertions.core)
     }
 }
+
+tasks.withType<PublishToMavenLocal>().configureEach {
+    enabled = false
+}

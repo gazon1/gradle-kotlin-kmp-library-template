@@ -1,3 +1,4 @@
+import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.kotlin.dsl.withGroovyBuilder
 import org.jetbrains.kotlin.gradle.dsl.HasConfigurableKotlinCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
@@ -14,12 +15,20 @@ check(pluginManager.hasPlugin(androidPlugin)) {
     "Apply $androidPlugin before kmp-android-jvm-library-convention."
 }
 
+val catalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
+val compileSdk =
+    catalog
+        .findVersion("android-compile-sdk")
+        .get()
+        .requiredVersion
+        .toInt()
+
 kotlin {
     // Access the Android DSL only in this profile so build-logic needs no AGP dependency.
     val android = (this as ExtensionAware).extensions.getByName("android")
     android.withGroovyBuilder {
         setProperty("namespace", project.group.toString())
-        setProperty("compileSdk", 36)
+        setProperty("compileSdk", compileSdk)
         setProperty("minSdk", 26)
         "withHostTest"({ _: Any -> })
     }

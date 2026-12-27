@@ -36,12 +36,12 @@ dependency graph brings in the JUnit BOM on the test runtime classpath.
 | Setting | Owner |
 | --- | --- |
 | Gradle distribution | `gradle/wrapper/gradle-wrapper.properties` |
-| JDK used to run Gradle | `.java-version` and CI |
+| JDK used to run Gradle | `mise.toml` |
 | JDK toolchain and JVM target | Build conventions |
-| Android SDK and Build Tools | Android profile configuration and CI |
+| Android SDK and Build Tools | Root version catalog |
 | Project version | `gradle.properties` |
 | Version of an artifact staged for consumer verification | Publication verification build |
-| GitHub Actions releases and digests | Workflow files |
+| GitHub Actions releases and digests | `.github/pkl/actions.lock.yml` |
 
 ## Updates and verification
 

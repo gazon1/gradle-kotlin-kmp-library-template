@@ -10,6 +10,7 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    val groupId = providers.gradleProperty("libraryGroup").orElse("com.example.library").get()
     repositories {
         exclusiveContent {
             forRepository {
@@ -21,7 +22,7 @@ dependencyResolutionManagement {
                 }
             }
             filter {
-                includeGroup("com.example.library")
+                includeGroup(groupId)
             }
         }
         mavenCentral()

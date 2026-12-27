@@ -6,6 +6,7 @@ plugins {
 
 detekt {
     config.from(rootProject.projectDir.resolve("detekt.yml"))
+    source.setFrom(fileTree("src") { include("**/*.kt") })
     buildUponDefaultConfig = true
     parallel = true
     failOnSeverity = FailOnSeverity.Warning

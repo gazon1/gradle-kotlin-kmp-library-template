@@ -4,7 +4,6 @@ import io.kotest.matchers.shouldBe
 import kotlin.test.Test
 
 class CalculatorJvmTest {
-
     private val calculator = Calculator()
 
     @Test
