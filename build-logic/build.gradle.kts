@@ -9,5 +9,4 @@ dependencies {
     implementation(libs.vanniktech.maven.publish)
     implementation(libs.knit.plugin)
     implementation(libs.detekt.plugin)
-    implementation(libs.kover.plugin)
 }

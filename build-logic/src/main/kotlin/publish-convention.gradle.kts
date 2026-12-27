@@ -22,7 +22,7 @@ tasks.register<Jar>(name = "dokkaJavadocJar") {
 afterEvaluate {
     tasks.withType<Jar>().matching { it.name.endsWith("SourcesJar") }.configureEach {
         eachFile {
-            val prefixes = listOf("commonMain/", "jvmMain/", "commonTest/", "jvmTest/")
+            val prefixes = listOf("commonMain/", "jvmMain/", "jvmTest/", "commonTest/", "androidMain/")
             for (prefix in prefixes) {
                 if (path.startsWith(prefix)) {
                     path = path.removePrefix(prefix)
@@ -34,10 +34,20 @@ afterEvaluate {
     }
 }
 
+val verificationRepository = providers.gradleProperty("verificationRepository")
+if (verificationRepository.isPresent) {
+    publishing.repositories.maven {
+        name = "verification"
+        url = uri(verificationRepository.get())
+    }
+}
+
 // https://vanniktech.github.io/gradle-maven-publish-plugin/
 configure<MavenPublishBaseExtension> {
-    signAllPublications()
-    publishToMavenCentral()
+    if (!verificationRepository.isPresent) {
+        signAllPublications()
+        publishToMavenCentral()
+    }
 
     logger.debug(
         "{}:{}:{} - {}({})",

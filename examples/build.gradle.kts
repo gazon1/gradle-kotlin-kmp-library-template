@@ -4,7 +4,6 @@ plugins {
     id("detekt-convention")
     id("dokka-convention")
     id("spotless-convention")
-    alias(libs.plugins.kover)
 }
 
 kotlin {

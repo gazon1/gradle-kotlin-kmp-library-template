@@ -1,0 +1,38 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+        if (providers.gradleProperty("verifyAndroid").isPresent) {
+            google()
+        }
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        exclusiveContent {
+            forRepository {
+                maven {
+                    url = uri(providers.gradleProperty("verificationRepository").get())
+                    metadataSources {
+                        gradleMetadata()
+                    }
+                }
+            }
+            filter {
+                includeGroup("com.example.library")
+            }
+        }
+        mavenCentral()
+        if (providers.gradleProperty("verifyAndroid").isPresent) {
+            google()
+        }
+    }
+}
+
+rootProject.name = "published-library-consumer"
+include(":jvm")
+if (providers.gradleProperty("verifyAndroid").isPresent) {
+    include(":android")
+}

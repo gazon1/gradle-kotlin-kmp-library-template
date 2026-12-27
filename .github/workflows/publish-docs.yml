@@ -30,6 +30,15 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Set up JDK 17 toolchain
+        uses: actions/setup-java@v5
+        with:
+          java-version: 17
+          distribution: ${{ env.JVM_DISTRIBUTION }}
+
+      - name: Export JDK 17 toolchain
+        run: echo "JDK_17=$JAVA_HOME" >> "$GITHUB_ENV"
+
       - name: Set up JDK ${{ env.JVM_VERSION }}
         uses: actions/setup-java@v5
         with:

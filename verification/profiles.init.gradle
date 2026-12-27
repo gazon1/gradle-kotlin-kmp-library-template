@@ -1,0 +1,41 @@
+import org.gradle.api.tasks.testing.junitplatform.JUnitPlatformOptions
+
+if (gradle.parent != null) return
+
+gradle.projectsEvaluated {
+    def assertProfile = { path, targets, sources, testTasks, hasAndroid ->
+        def library = gradle.rootProject.project(path)
+        def kotlin = library.extensions.getByName('kotlin')
+        assert kotlin.targets.names == targets.toSet()
+        assert kotlin.sourceSets.names == sources.toSet()
+        assert library.pluginManager.hasPlugin('com.android.kotlin.multiplatform.library') == hasAndroid
+        testTasks.each { name ->
+            def test = library.tasks.getByName(name)
+            assert test instanceof Test
+            assert test.reports.junitXml.required.get()
+            assert test.javaLauncher.get().metadata.languageVersion.asInt() == 17
+        }
+        assert library.tasks.getByName('jvmTest').options instanceof JUnitPlatformOptions
+        assert library.tasks.names.contains('testAndroidHostTest') == hasAndroid
+    }
+
+    assertProfile(
+        ':lib',
+        ['metadata', 'jvm'],
+        ['commonMain', 'commonTest', 'jvmMain', 'jvmTest'],
+        ['jvmTest'],
+        false,
+    )
+    def androidPluginClass = 'com/android/build/gradle/api/KotlinMultiplatformAndroidPlugin.class'
+    assert gradle.rootProject.project(':lib').buildscript.classLoader.getResource(androidPluginClass) == null
+
+    if (gradle.rootProject.findProject(':android-library')) {
+        assertProfile(
+            ':android-library',
+            ['metadata', 'jvm', 'android'],
+            ['commonMain', 'commonTest', 'jvmMain', 'jvmTest', 'androidMain', 'androidHostTest'],
+            ['jvmTest', 'testAndroidHostTest'],
+            true,
+        )
+    }
+}

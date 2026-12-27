@@ -17,10 +17,15 @@ env:
 
 jobs:
   build:
+    name: Build (${{ matrix.profile }})
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [jvm, android-jvm]
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    timeout-minutes: 7
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v6
@@ -29,6 +34,15 @@ jobs:
 
       - name: Fetch main branch
         run: git fetch origin main
+
+      - name: Set up JDK 17 toolchain
+        uses: actions/setup-java@v5
+        with:
+          java-version: 17
+          distribution: ${{ env.JVM_DISTRIBUTION }}
+
+      - name: Export JDK 17 toolchain
+        run: echo "JDK_17=$JAVA_HOME" >> "$GITHUB_ENV"
 
       - name: Set up JDK ${{ env.JVM_VERSION }}
         uses: actions/setup-java@v5
@@ -42,8 +56,46 @@ jobs:
           cache-provider: basic
           add-job-summary-as-pr-comment: on-failure
 
-      - name: Build with Gradle
-        run: ./gradlew build koverXmlReport
+      - name: Install Android SDK packages
+        if: matrix.profile == 'android-jvm'
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Verify JVM profile, ABI and production coverage
+        if: matrix.profile == 'jvm'
+        run: env -u ANDROID_HOME -u ANDROID_SDK_ROOT python3 verification/verify.py profiles
+
+      - name: Verify Android and JVM targets, tests and ABI
+        if: matrix.profile == 'android-jvm'
+        run: python3 verification/verify.py profiles --android
+
+      - name: Verify the published JVM library
+        if: matrix.profile == 'jvm'
+        run: env -u ANDROID_HOME -u ANDROID_SDK_ROOT python3 verification/verify.py consumer
+
+      - name: Verify the published Android and JVM library variants
+        if: matrix.profile == 'android-jvm'
+        run: python3 verification/verify.py consumer --android
+
+      - name: Verify build regression cases
+        if: matrix.profile == 'jvm'
+        run: env -u ANDROID_HOME -u ANDROID_SDK_ROOT python3 verification/verify.py negative
+
+      - name: Retain test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports-${{ matrix.profile }}
+          path: |
+            **/build/test-results/
+            **/build/reports/tests/
+            build/consumer-reports/
+
+      - name: Retain production coverage reports
+        if: ${{ !cancelled() && matrix.profile == 'jvm' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: production-coverage
+          path: build/reports/kover/
 
       - name: Publish Test Report
         uses: mikepenz/action-junit-report@v6
@@ -58,14 +110,14 @@ jobs:
 
       - name: Run codacy-coverage-reporter
         uses: codacy/codacy-coverage-reporter-action@v1.3.0
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.profile == 'jvm' }}
         continue-on-error: true
         with:
           project-token: ${{ secrets.CODACY_PROJECT_TOKEN }}
           coverage-reports: ./build/reports/kover/report.xml
 
       - name: Upload coverage reports to Codecov
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.profile == 'jvm' }}
         uses: codecov/codecov-action@v6
         continue-on-error: true
         with:
@@ -88,6 +140,15 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+      - name: Set up JDK 17 toolchain
+        uses: actions/setup-java@v5
+        with:
+          java-version: 17
+          distribution: ${{ env.JVM_DISTRIBUTION }}
+
+      - name: Export JDK 17 toolchain
+        run: echo "JDK_17=$JAVA_HOME" >> "$GITHUB_ENV"
+
       - name: Set up JDK ${{ env.JVM_VERSION }}
         uses: actions/setup-java@v5
         with:
