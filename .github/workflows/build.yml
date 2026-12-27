@@ -71,23 +71,23 @@ jobs:
 
       - name: Verify JVM profile, ABI and production coverage
         if: matrix.profile == 'jvm'
-        run: env -u ANDROID_HOME -u ANDROID_SDK_ROOT python3 verification/verify.py profiles
+        run: env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew --continue verifyJvmProfile
 
       - name: Verify Android and JVM targets, tests and ABI
         if: matrix.profile == 'android-jvm'
-        run: python3 verification/verify.py profiles --android
+        run: ./gradlew --continue -PverifyAndroid verifyAndroidProfile
 
       - name: Verify the published JVM library
         if: matrix.profile == 'jvm'
-        run: env -u ANDROID_HOME -u ANDROID_SDK_ROOT python3 verification/verify.py consumer
+        run: env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew -PverifyPublication verifyPublishedLibrary
 
       - name: Verify the published Android and JVM library variants
         if: matrix.profile == 'android-jvm'
-        run: python3 verification/verify.py consumer --android
+        run: ./gradlew -PverifyAndroid -PverifyPublication verifyPublishedLibrary
 
       - name: Verify build regression cases
         if: matrix.profile == 'jvm'
-        run: env -u ANDROID_HOME -u ANDROID_SDK_ROOT python3 verification/verify.py negative
+        run: env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew verifyRegressions
 
       - name: Retain test reports
         if: ${{ !cancelled() }}

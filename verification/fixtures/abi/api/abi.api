@@ -1,0 +1,4 @@
+public final class fixture/FixtureKt {
+	public static final fun removedFunction ()I
+}
+

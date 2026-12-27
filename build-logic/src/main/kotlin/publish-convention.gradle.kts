@@ -2,6 +2,7 @@ import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.KotlinMultiplatform
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import com.vanniktech.maven.publish.SourcesJar
+import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
 import org.gradle.jvm.tasks.Jar
 
 plugins {
@@ -35,16 +36,29 @@ afterEvaluate {
 }
 
 val verificationRepository = providers.gradleProperty("verificationRepository")
-if (verificationRepository.isPresent) {
+val managedVerification = providers.gradleProperty("verifyPublication").isPresent
+if (managedVerification || verificationRepository.isPresent) {
     publishing.repositories.maven {
         name = "verification"
-        url = uri(verificationRepository.get())
+        url = if (managedVerification) {
+            val includesAndroid = providers.gradleProperty("verifyAndroid").isPresent
+            val profile = verificationProfileName(includesAndroid)
+            rootProject.layout.buildDirectory
+                .dir("$VERIFICATION_WORK_DIR/$profile/maven").get().asFile.toURI()
+        } else {
+            uri(verificationRepository.get())
+        }
+    }
+}
+if (managedVerification) {
+    tasks.withType<PublishToMavenRepository>().configureEach {
+        dependsOn(":preparePublishedVerification")
     }
 }
 
 // https://vanniktech.github.io/gradle-maven-publish-plugin/
 configure<MavenPublishBaseExtension> {
-    if (!verificationRepository.isPresent) {
+    if (!managedVerification && !verificationRepository.isPresent) {
         signAllPublications()
         publishToMavenCentral()
     }
@@ -57,7 +71,11 @@ configure<MavenPublishBaseExtension> {
         project.name,
         project.description,
     )
-    coordinates(project.group.toString(), project.name, project.version.toString())
+    if (managedVerification) {
+        coordinates(VERIFICATION_GROUP, project.name, VERIFICATION_VERSION)
+    } else {
+        coordinates(project.group.toString(), project.name, project.version.toString())
+    }
     configure(
         KotlinMultiplatform(
             javadocJar = JavadocJar.Dokka("dokkaJavadocJar"),

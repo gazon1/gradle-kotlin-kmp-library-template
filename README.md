@@ -105,11 +105,18 @@ Local builds and tests require no publishing credentials.
   **30%** verification floor remains required by `check` and the JVM CI job.
   CI retains the XML and HTML reports. Generate both locally with
   `./gradlew :koverXmlReport :koverHtmlReport`.
-- Run `python3 verification/verify.py consumer` to publish to a temporary Maven
-  repository and run a separate JVM consumer build. Pass `--android` to
-  verify the Android + JVM fixture with both a JVM smoke test and an Android
-  consumer that compiles against the published AAR. The consumer resolves through
-  KMP module metadata and verifies its compile and runtime dependency graphs.
+- Run `./gradlew verifyJvmProfile` or `./gradlew -PverifyAndroid verifyAndroidProfile`
+  to build a profile and verify its test reports. The JVM check also verifies the
+  production coverage reports.
+- Run `./gradlew -PverifyPublication verifyPublishedLibrary` to stage the JVM
+  publication in a temporary Maven repository and build an independent JVM consumer.
+  Add `-PverifyAndroid` to stage the Android + JVM publication, run its JVM smoke
+  test, and compile an Android consumer against the published AAR. Both consumer
+  builds verify KMP metadata, variant selection, and compile and runtime dependencies.
+  Gradle removes the staging repository and consumer workspace after the run.
+  Consumer test reports are retained in `build/consumer-reports/`.
+- Run `./gradlew verifyRegressions` to execute the TestKit fixtures for required
+  reports, failing tests, ABI, compiler arguments, and the production coverage boundary.
 - CI runs both profile checks and retains the producer test reports even when a
   build fails. In GitHub branch rules, select `Build (jvm)` and
   `Build (android-jvm)` to require both jobs before merging.
