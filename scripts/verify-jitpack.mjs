@@ -25,8 +25,8 @@ async function verifyJitpack() {
   const metadataUrl = `${root}/${identity.artifact}/${version}/${identity.artifact}-${version}.module`;
   const statusUrl = `${jitpack}/api/builds/com.github.${owner}/${repository}/${version}`;
   const logUrl = `${root}/${version}/build.log`;
-  if (execFileSync('git', ['status', '--porcelain', '--', 'gradle', 'verification/consumer']).length) {
-    throw new Error('Gradle settings and the consumer fixture must match the checked-out release tag.');
+  if (execFileSync('git', ['status', '--porcelain', '--', 'gradlew', 'gradle', 'verification/consumer']).length) {
+    throw new Error('Gradle Wrapper, settings and the consumer fixture must match the checked-out release tag.');
   }
   const profile = git('show', `${sha}:gradle/library-profile.txt`);
 
@@ -80,7 +80,11 @@ export function assertJitpackBuild(status, version, sha) {
 
 export function assertJitpackMetadata(metadata, identity, profile, metadataUrl) {
   const { group, artifact, version } = identity;
-  const redirects = metadata.variants?.flatMap((variant) => variant['available-at'] ?? []) ?? [];
+  const { component, variants } = metadata;
+  if (component?.group !== group || component.module !== artifact || component.version !== version) {
+    throw new Error(`JitPack metadata does not describe ${group}:${artifact}:${version}.`);
+  }
+  const redirects = variants?.flatMap((variant) => variant['available-at'] ?? []) ?? [];
   if (!['jvm', 'android-jvm'].includes(profile)) throw new Error(`Unknown library profile: ${profile}`);
   const targets = profile === 'android-jvm' ? ['jvm', 'android'] : ['jvm'];
   const expected = new Map(targets.map((target) => {
@@ -88,7 +92,6 @@ export function assertJitpackMetadata(metadata, identity, profile, metadataUrl) 
     return [module, new URL(`../../${module}/${version}/${module}-${version}.module`, metadataUrl).href];
   }));
   if (
-    metadata.component?.version !== version ||
     !targets.every((target) => redirects.some((redirect) => redirect.module === `${artifact}-${target}`)) ||
     !redirects.every((redirect) =>
       redirect.group === group && redirect.version === version && redirect.url &&

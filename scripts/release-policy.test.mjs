@@ -192,7 +192,10 @@ esac
         GITHUB_TOKEN: 'test-token', GITHUB_RUN_ATTEMPT: '1',
       };
       const reservations = [];
+      const deployment = { deploymentId: 'first', deploymentName: 'com.example-lib-1.2.4' };
       let searches = 0;
+      let listedDeployments;
+      let pomVersion = '1.2.4';
       globalThis.fetch = async (input, options) => {
         const url = new URL(input);
         if (url.origin === env.GITHUB_API_URL) {
@@ -211,20 +214,24 @@ esac
         assert.notEqual(options.headers.authorization, 'Bearer test-token');
         switch (url.pathname) {
           case '/api/v1/publisher/deployments':
-            return Response.json({ pageCount: 1, deployments: ++searches % 2 === 0 ? [
-              { deploymentId: 'first', deploymentName: 'com.example-lib-1.2.4' },
-            ] : [] });
+            return Response.json({ pageCount: 1, deployments: listedDeployments ?? (++searches % 2 === 0 ? [deployment] : []) });
           case '/api/v1/publisher/status':
             return Response.json({ deploymentState: 'VALIDATED' });
           case '/api/v1/publisher/deployment/first/download/com/example/lib/1.2.4/lib-1.2.4.pom':
             return new Response('<project><groupId>com.example</groupId><artifactId>lib</artifactId>' +
-              '<version>1.2.4</version><scm><tag>' + original + '</tag></scm></project>');
+              '<version>' + pomVersion + '</version><scm><tag>' + original + '</tag></scm></project>');
           default: assert.fail('Unexpected request to ' + url);
         }
       };
 
       await prepare({}, { nextRelease: { version: '1.2.4', gitHead: original }, env });
       await assert.rejects(prepare({}, { nextRelease: { version: '1.2.4', gitHead: newer }, env }), /does not match/);
+      const context = { nextRelease: { version: '1.2.4', gitHead: original }, env };
+      listedDeployments = [deployment];
+      pomVersion = '1.2.5';
+      await assert.rejects(prepare({}, context), /does not match/);
+      listedDeployments = [deployment, { ...deployment, deploymentId: 'duplicate' }];
+      await assert.rejects(prepare({}, context), /Resolve duplicate deployments/);
       assert.deepEqual(reservations.map(({ sha }) => sha), [original, newer]);
       assert.equal(reservations[0].ref, reservations[1].ref);
       assert.equal(readFileSync('uploads', 'utf8').trim().split('\\n').length, 1);

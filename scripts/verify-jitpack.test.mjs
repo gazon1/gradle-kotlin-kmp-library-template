@@ -20,7 +20,9 @@ const redirect = (target) => {
     },
   };
 };
-const metadata = (...variants) => ({ component: { version: identity.version }, variants });
+const metadata = (...variants) => ({
+  component: { group: identity.group, module: identity.artifact, version: identity.version }, variants,
+});
 
 test('the shared workflow and consumer validator accepts only stable release tags', () => {
   for (const [version, expected] of [
@@ -64,6 +66,19 @@ test('metadata must redirect to the exact variants for the selected profile', ()
   ), /does not redirect/);
 });
 
+test('JitPack root metadata must identify the expected Maven coordinates', () => {
+  const expected = metadata(redirect('jvm'));
+  for (const component of [
+    { ...expected.component, group: 'com.github.example.other' },
+    { ...expected.component, module: 'other-library' },
+    { ...expected.component, version: 'v1.2.4' },
+    { version: identity.version },
+  ]) {
+    assert.throws(() => assertJitpackMetadata({ ...expected, component }, identity, 'jvm', metadataUrl),
+      /metadata does not describe/);
+  }
+});
+
 test('JitPack build and artifact failures stop verification with the status and log URLs', () => {
   const directory = mkdtempSync(join(tmpdir(), 'jitpack-verification-'));
   const env = { PATH: process.env.PATH, JITPACK_VERSION: identity.version, GITHUB_REPOSITORY: 'example/fixture' };
@@ -74,6 +89,8 @@ test('JitPack build and artifact failures stop verification with the status and 
       join(directory, '.github/scripts/validate-release-tag.sh'));
     mkdirSync(join(directory, 'gradle'));
     writeFileSync(join(directory, 'gradle/library-profile.txt'), 'jvm\n');
+    const wrapper = join(directory, 'gradlew');
+    writeFileSync(wrapper, '#!/bin/sh\nexit 1\n');
     git('init', '-q');
     git('add', '.');
     git('-c', 'user.name=JitPack Verification', '-c', 'user.email=jitpack@example.test',
@@ -103,6 +120,15 @@ test('JitPack build and artifact failures stop verification with the status and 
       assert.match(result.stderr, /JitPack build status: https:\/\/jitpack\.io\/api\/builds\//);
       assert.match(result.stderr, /Build log: https:\/\/jitpack\.io\/.*\/build\.log/);
     }
+
+    writeFileSync(wrapper, '#!/bin/sh\nexit 0\n');
+    const rejectRequests = 'globalThis.fetch = () => { throw new Error("Unexpected network request"); };';
+    const dirty = spawnSync(process.execPath, [
+      '--import', `data:text/javascript,${encodeURIComponent(rejectRequests)}`,
+      fileURLToPath(new URL('./verify-jitpack.mjs', import.meta.url)),
+    ], { cwd: directory, env, encoding: 'utf8', timeout: 10_000 });
+    assert.equal(dirty.status, 1, dirty.stderr);
+    assert.match(dirty.stderr, /Gradle Wrapper, settings and the consumer fixture must match/);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
