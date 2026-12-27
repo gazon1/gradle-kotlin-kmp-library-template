@@ -5,7 +5,17 @@ import { assertJitpackBuild, assertJitpackMetadata } from './verify-jitpack.mjs'
 
 const identity = { group: 'com.github.example.fixture', artifact: 'lib', version: 'v1.2.3' };
 const sha = 'a'.repeat(40);
-const redirect = (target) => ({ 'available-at': { ...identity, module: `lib-${target}` } });
+const metadataUrl = 'https://jitpack.io/com/github/example/fixture/lib/v1.2.3/lib-v1.2.3.module';
+const redirect = (target) => {
+  const module = `lib-${target}`;
+  return {
+    'available-at': {
+      ...identity,
+      module,
+      url: `../../${module}/${identity.version}/${module}-${identity.version}.module`,
+    },
+  };
+};
 const metadata = (...variants) => ({ component: { version: identity.version }, variants });
 
 test('the shared workflow and consumer validator accepts only stable release tags', () => {
@@ -31,13 +41,15 @@ test('JitPack must return the requested tag and commit', () => {
 test('metadata must redirect to the exact variants for the selected profile', () => {
   const jvm = redirect('jvm');
   const android = redirect('android');
-  assert.doesNotThrow(() => assertJitpackMetadata(metadata(jvm), identity, 'jvm'));
-  assert.doesNotThrow(() => assertJitpackMetadata(metadata(jvm, android), identity, 'android-jvm'));
+  assert.doesNotThrow(() => assertJitpackMetadata(metadata(jvm), identity, 'jvm', metadataUrl));
+  assert.doesNotThrow(() => assertJitpackMetadata(metadata(jvm, android), identity, 'android-jvm', metadataUrl));
   for (const variants of [[jvm], [android], [jvm, {
     'available-at': { ...android['available-at'], version: 'v1.2.4' },
   }], [jvm, {
     'available-at': { ...android['available-at'], group: 'com.example.library' },
+  }], [jvm, {
+    'available-at': { ...android['available-at'], url: 'https://repo.maven.apache.org/other.module' },
   }]]) {
-    assert.throws(() => assertJitpackMetadata(metadata(...variants), identity, 'android-jvm'));
+    assert.throws(() => assertJitpackMetadata(metadata(...variants), identity, 'android-jvm', metadataUrl));
   }
 });
