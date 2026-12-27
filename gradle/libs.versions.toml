@@ -7,6 +7,7 @@ kotlin = "2.5.0"
 agp = "9.4.1"
 android-compile-sdk = "36"
 android-build-tools = "36.0.0"
+androidx-test-runner = "1.6.2"
 kotest = "6.3.0"
 bytebuddy = "1.18.17-jdk5"
 kotlinx-coroutines = "1.11.0"
@@ -19,6 +20,7 @@ slf4j = "2.0.20"
 vanniktech-maven-publish = "0.37.0"
 
 [libraries]
+androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test-runner" }
 assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
 bytebuddy = { module = "net.bytebuddy:byte-buddy", version.ref = "bytebuddy" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }

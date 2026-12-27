@@ -71,6 +71,22 @@ Regenerate workflows with `just workflows` and run `just android api consumer`.
 With either library profile, run `just android-fixture` to check the Android + JVM fixture
 and compile independent consumers against its staged artifacts.
 
+#### Android runtime smoke test
+
+On Linux x86_64, install the [Google Android CLI](https://developer.android.com/tools/agents/android-cli)
+and add `android` to `PATH`. Set `ANDROID_HOME` to an SDK with the catalog's Android
+platform and Build Tools plus `platform-tools`. Run `just android-apksim` without
+Android Studio or a running emulator. The command enables experimental ApkSim, builds
+the fixture's instrumentation APK, and runs it on a headless ApkSim instance.
+The first run downloads the ApkSim pack. If the local ADB port is occupied, select
+another with `APKSIM_PORT=5588 just android-apksim`.
+
+CI pins Android CLI 1.1.17205650 and ApkSim 0.1.0-bazel (Android 17, API 37).
+The runtime test checks Android framework calls in a running APK. Emulator or device
+testing is still needed for Play Services, real hardware, and broader system behavior.
+The required Android fixture job uploads JUnit XML, the instrumentation output, and
+ApkSim diagnostics from `build/reports/android-apksim/` even when verification fails.
+
 ## Compiler and optional conventions
 
 Both profiles use Kotlin language and API version 2.3, JVM bytecode 17 and

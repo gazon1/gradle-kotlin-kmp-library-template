@@ -92,11 +92,42 @@ jobs:
                 fi
             fi
             (set +o pipefail; yes | "$sdkmanager_path" --licenses >/dev/null)
-            "$sdkmanager_path" --install "platforms;android-$sdk" "build-tools;$tools"
+            "$sdkmanager_path" --install "platforms;android-$sdk" "build-tools;$tools" platform-tools
         fi
       env:
         ANDROID_SDK_REQUIRED: 'true'
+    - name: Install pinned Google Android CLI
+      shell: bash
+      env:
+        ANDROID_CLI_VERSION: 1.1.17205650
+        ANDROID_CLI_SHA256: 9f1f16d70fb7b760920750161a51d2b91f82af6493b04b8c06c6cad938d7bd3d
+      run: |
+        set -euo pipefail
+
+        install_dir="$RUNNER_TEMP/android-cli"
+        mkdir -p "$install_dir"
+        curl --fail --silent --show-error --location --retry 3 \
+            "https://dl.google.com/android/cli/$ANDROID_CLI_VERSION/linux_x86_64/android" \
+            --output "$install_dir/android"
+        printf '%s  %s\n' "$ANDROID_CLI_SHA256" "$install_dir/android" | sha256sum --check
+        chmod +x "$install_dir/android"
+        version=$("$install_dir/android" --no-metrics --version)
+        echo "Android CLI: $version"
+        if [ "$version" != "$ANDROID_CLI_VERSION" ]; then
+            echo "Expected Android CLI $ANDROID_CLI_VERSION, got $version." >&2
+            exit 1
+        fi
+        echo "$install_dir" >> "$GITHUB_PATH"
+    - name: Cache Google ApkSim pack
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.android/cli/packs/1.1.17205650/apksim
+        key: apksim-ubuntu-24.04-${{ runner.os }}-${{ runner.arch }}-1.1.17205650-0.1.0-bazel
     - run: just android-fixture
+    - name: Run Android instrumentation on ApkSim
+      run: just android-apksim
+      env:
+        APKSIM_EXPECTED_VERSION: 0.1.0-bazel
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       if: ${{ !cancelled() }}
       continue-on-error: true
@@ -106,6 +137,7 @@ jobs:
           verification/android-library/build/test-results/jvmTest/TEST-*.xml
           verification/android-library/build/test-results/testAndroidHostTest/TEST-*.xml
           build/consumer-reports/android-jvm/test-results/test/TEST-*.xml
+          build/reports/android-apksim/
         if-no-files-found: warn
   ktlint:
     name: ktlint

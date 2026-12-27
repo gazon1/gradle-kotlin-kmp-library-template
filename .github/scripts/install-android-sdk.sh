@@ -12,5 +12,5 @@ if [ "${ANDROID_SDK_REQUIRED:-}" = true ] || [ "$(cat gradle/library-profile.txt
         fi
     fi
     (set +o pipefail; yes | "$sdkmanager_path" --licenses >/dev/null)
-    "$sdkmanager_path" --install "platforms;android-$sdk" "build-tools;$tools"
+    "$sdkmanager_path" --install "platforms;android-$sdk" "build-tools;$tools" platform-tools
 fi

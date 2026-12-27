@@ -63,7 +63,7 @@ jobs:
                 fi
             fi
             (set +o pipefail; yes | "$sdkmanager_path" --licenses >/dev/null)
-            "$sdkmanager_path" --install "platforms;android-$sdk" "build-tools;$tools"
+            "$sdkmanager_path" --install "platforms;android-$sdk" "build-tools;$tools" platform-tools
         fi
     - name: Run the isolated consumer against JitPack
       env:

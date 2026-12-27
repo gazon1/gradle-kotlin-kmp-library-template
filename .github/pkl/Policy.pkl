@@ -3,6 +3,9 @@ module Policy
 hidden profile: "jvm"|"android-jvm" = read("../../gradle/library-profile.txt").text.trim()
 
 hidden const runner = "ubuntu-24.04"
+local const androidCliVersion = "1.1.17205650"
+local const apksimVersion = "0.1.0-bazel"
+
 hidden checkout = new Dynamic {
   uses = "actions/checkout"
   with {
@@ -93,12 +96,41 @@ function lanes(selectedProfile: "jvm"|"android-jvm"): Mapping<String, Job> = new
     }
   }
   ["jvm-build"] = gradleLane("JVM build", "build", selectedProfile)
-  ["android-fixture"] = (gradleLane("Android + JVM fixture", "android-fixture", "android-jvm")) {
+  ["android-fixture"] = new {
+    name = "Android + JVM fixture"
     steps {
+      checkout
+      mise
+      gradleSetup
+      (androidSdk) { env { ANDROID_SDK_REQUIRED = "true" } }
+      new {
+        name = "Install pinned Google Android CLI"
+        shell = "bash"
+        env {
+          ANDROID_CLI_VERSION = androidCliVersion
+          ANDROID_CLI_SHA256 = "9f1f16d70fb7b760920750161a51d2b91f82af6493b04b8c06c6cad938d7bd3d"
+        }
+        run = read("../scripts/install-android-cli.sh").text
+      }
+      new {
+        name = "Cache Google ApkSim pack"
+        uses = "actions/cache"
+        with {
+          path = "~/.android/cli/packs/\(androidCliVersion)/apksim"
+          key = "apksim-\(runner)-${{ runner.os }}-${{ runner.arch }}-\(androidCliVersion)-\(apksimVersion)"
+        }
+      }
+      new { run = "just android-fixture" }
+      new {
+        name = "Run Android instrumentation on ApkSim"
+        run = "just android-apksim"
+        env { APKSIM_EXPECTED_VERSION = apksimVersion }
+      }
       report("android-fixture-test-reports", """
         verification/android-library/build/test-results/jvmTest/TEST-*.xml
         verification/android-library/build/test-results/testAndroidHostTest/TEST-*.xml
         build/consumer-reports/android-jvm/test-results/test/TEST-*.xml
+        build/reports/android-apksim/
         """)
     }
   }

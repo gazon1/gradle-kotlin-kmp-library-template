@@ -57,6 +57,20 @@ facts {
     Build.jobs.containsKey("android-fixture")
     Build.jobs["ci-gate"].needs.contains("android-fixture")
   }
+  ["required ApkSim smoke test"] {
+    List("jvm", "android-jvm").every((profile) ->
+      Policy.lanes(profile)["android-fixture"].steps.any((step) ->
+        step.hasProperty("name") && step.name == "Install pinned Google Android CLI") &&
+      Policy.lanes(profile)["android-fixture"].steps.any((step) ->
+        step.hasProperty("run") && step.run == "just android-apksim" &&
+        !step.hasProperty("if") && !step.hasProperty("continue-on-error")) &&
+      Policy.lanes(profile)["android-fixture"].steps.any((step) ->
+        step.hasProperty("with") && step.with.hasProperty("path") &&
+        step.with.path.contains("build/reports/android-apksim/") &&
+        step.`if` == "${{ !cancelled() }}"))
+    Policy.lanes("jvm")["tests"].steps.every((step) ->
+      !step.hasProperty("run") || !step.run.contains("apksim"))
+  }
   ["release isolation"] {
     Build.jobs["release"].needs[0] == "ci-gate"
     Build.jobs["release"].`if`.contains("needs.ci-gate.result == 'success'")

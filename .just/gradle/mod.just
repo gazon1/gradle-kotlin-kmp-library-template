@@ -13,6 +13,10 @@ android-fixture:
     ./gradlew --continue -PverifyAndroid verifyAndroidProfile
     ./gradlew --no-configuration-cache -PverifyAndroid -PverifyPublication verifyPublishedLibrary
 
+[doc('Run the Android runtime smoke test on Google ApkSim')]
+android-apksim:
+    bash verification/run-apksim.sh
+
 [doc('Check the public ABI against the profile baseline')]
 api:
     ./gradlew :lib:checkKotlinAbi
