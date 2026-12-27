@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -83,6 +83,82 @@ const poll = async (operation, done) => {
   return value;
 };
 
+const pollTwice = async (operation, done) => {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const value = await operation();
+    if (done(value)) return value;
+  }
+  throw new Error('Polling deadline reached');
+};
+
+test('a retry finds the original upload after the Portal search index catches up', async () => {
+  let uploads = 0;
+  let lookupsSinceUpload = 0;
+  const client = {
+    find: () => uploads && ++lookupsSinceUpload >= 5 ? { deploymentId: 'original-upload' } : undefined,
+    upload: () => {
+      assert.equal(++uploads, 1, 'An ambiguous upload must not be submitted again');
+      throw new Error('connection dropped after upload');
+    },
+    readState: () => 'VALIDATED',
+    assertCommit: (id, state) => assert.deepEqual([id, state], ['original-upload', 'VALIDATED']),
+  };
+
+  await assert.rejects(stageDeployment(client, pollTwice, { allowUpload: true }), /Cannot reconcile Central upload/);
+  await stageDeployment(client, pollTwice);
+  assert.equal(uploads, 1);
+  assert.equal(lookupsSinceUpload, 5);
+});
+
+test('an empty Portal search on a retry leaves the upload unresolved', async () => {
+  const client = {
+    deploymentName: 'com.example-lib-1.2.4',
+    find: () => undefined,
+    upload: () => assert.fail('An empty search cannot authorize another upload'),
+  };
+
+  await assert.rejects(stageDeployment(client, pollTwice), {
+    message: /Cannot reconcile Central upload for com\.example-lib-1\.2\.4.*recovery runbook/,
+  });
+});
+
+test('a tagged retry observes an accepted promotion whose status is still VALIDATED', async () => {
+  let promotions = 0;
+  let readsSincePromotion = 0;
+  const checkedStates = [];
+  const client = {
+    find: () => ({ deploymentId: 'original-upload' }),
+    readState: () => promotions && ++readsSincePromotion >= 5 ? 'PUBLISHED' : 'VALIDATED',
+    assertCommit: (id, state) => checkedStates.push([id, state]),
+    promote: () => {
+      assert.equal(++promotions, 1, 'An ambiguous promotion must not be submitted again');
+      throw new Error('connection dropped after promotion');
+    },
+    verify: () => assert.equal(readsSincePromotion, 5, 'Verify only after Central reports publication'),
+  };
+
+  await assert.rejects(publishDeployment(client, pollTwice, { allowPromotion: true }), /Cannot reconcile Central promotion/);
+  await publishDeployment(client, pollTwice);
+  assert.equal(promotions, 1);
+  assert.deepEqual(checkedStates, [
+    ['original-upload', 'VALIDATED'], ['original-upload', 'VALIDATED'], ['original-upload', 'PUBLISHED'],
+  ]);
+});
+
+test('a tagged retry stops when Central cannot confirm promotion', async () => {
+  const client = {
+    find: () => ({ deploymentId: 'original-upload' }),
+    readState: () => 'VALIDATED',
+    assertCommit: () => {},
+    promote: () => assert.fail('An unchanged status cannot authorize another promotion'),
+    verify: () => assert.fail('The deployment has not published'),
+  };
+
+  await assert.rejects(publishDeployment(client, pollTwice), {
+    message: /Cannot reconcile Central promotion for original-upload.*recovery runbook/,
+  });
+});
+
 test('an interrupted release retries the same deployment without uploading or promoting twice', async () => {
   let state;
   let uploads = 0;
@@ -111,20 +187,45 @@ test('an interrupted release retries the same deployment without uploading or pr
     },
   };
 
-  await assert.rejects(publishDeployment(client, poll), /No staged Central deployment/);
-  await assert.rejects(stageDeployment(client, poll), /connection dropped after upload/);
+  await stageDeployment(client, poll, { allowUpload: true });
   await stageDeployment(client, poll);
   belongsToCommit = false;
   await assert.rejects(stageDeployment(client, poll), /wrong commit/);
-  await assert.rejects(publishDeployment(client, poll), /wrong commit/);
+  await assert.rejects(publishDeployment(client, poll, { allowPromotion: true }), /wrong commit/);
   assert.equal(promotions, 0);
   belongsToCommit = true;
-  await assert.rejects(publishDeployment(client, poll), /connection dropped after promotion/);
-  await assert.rejects(publishDeployment(client, poll), /not propagated/);
+  await assert.rejects(publishDeployment(client, poll, { allowPromotion: true }), /not propagated/);
   await publishDeployment(client, poll);
   assert.equal(uploads, 1);
   assert.equal(promotions, 1);
   assert.equal(verifications, 2);
+});
+
+test('a Gradle consumer does not inherit release or signing credentials', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'consumer-credentials-'));
+  const secrets = [
+    'GITHUB_TOKEN', 'GH_TOKEN', 'MAVEN_CENTRAL_USERNAME', 'MAVEN_CENTRAL_PASSWORD',
+    'ORG_GRADLE_PROJECT_mavenCentralUsername', 'ORG_GRADLE_PROJECT_mavenCentralPassword',
+    'ORG_GRADLE_PROJECT_signingInMemoryKey', 'ORG_GRADLE_PROJECT_signingInMemoryKeyPassword',
+    'ORG_GRADLE_PROJECT_signingInMemoryKeyId',
+  ];
+  try {
+    writeFileSync(join(directory, 'gradlew'), '#!/bin/sh\nenv\n', { mode: 0o700 });
+    const helper = new URL('./verify-consumer.mjs', import.meta.url).href;
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', `
+      import { gradle } from ${JSON.stringify(helper)};
+      gradle(':verifyPublishedLibrary');
+    `], {
+      cwd: directory,
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, ...Object.fromEntries(secrets.map((key) => [key, 'test-only'])) },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const forwarded = result.stdout.split('\n').map((line) => line.split('=')[0]);
+    assert.deepEqual(secrets.filter((key) => forwarded.includes(key)), []);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test('commitlint checks a Conventional Commit squash subject', () => {

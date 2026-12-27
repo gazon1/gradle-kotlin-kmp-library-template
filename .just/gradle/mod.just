@@ -1,0 +1,29 @@
+set working-directory := '../..'
+
+[doc('Build the JVM library JAR and example distribution')]
+build:
+    ./gradlew :lib:jvmJar :examples:assemble
+
+[doc('Build the Android AAR and run host tests')]
+android:
+    ./gradlew :lib:assembleAndroidMain :lib:verifyTestAndroidHostTestResults
+
+[doc('Check the public ABI against the profile baseline')]
+api:
+    ./gradlew :lib:checkKotlinAbi
+
+[doc('Verify the staged publication in a separate Gradle build')]
+consumer:
+    node scripts/check-consumer.mjs
+
+[doc('Generate Dokka HTML documentation')]
+docs:
+    ./gradlew :docs:dokkaGeneratePublicationHtml
+
+[doc('Publish the development version to Maven Local')]
+publish:
+    ./gradlew :lib:publishToMavenLocal
+
+[doc('Remove Gradle build outputs')]
+clean:
+    ./gradlew clean

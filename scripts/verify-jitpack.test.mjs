@@ -52,4 +52,10 @@ test('metadata must redirect to the exact variants for the selected profile', ()
   }]]) {
     assert.throws(() => assertJitpackMetadata(metadata(...variants), identity, 'android-jvm', metadataUrl));
   }
+  const unexpectedRuntime = {
+    'available-at': { ...jvm['available-at'], url: 'https://repo.maven.apache.org/lib-jvm.module' },
+  };
+  assert.throws(() => assertJitpackMetadata(
+    metadata(jvm, android, unexpectedRuntime), identity, 'android-jvm', metadataUrl,
+  ), /does not redirect/);
 });

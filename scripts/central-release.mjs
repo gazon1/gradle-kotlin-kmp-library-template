@@ -30,12 +30,16 @@ function portal(identity, gitHead) {
   async function request(path, query, method = 'GET') {
     const url = new URL(path, central);
     url.search = new URLSearchParams(query);
-    const response = await fetch(url, { method, headers: { authorization }, signal: AbortSignal.timeout(30_000) });
+    const response = await fetch(url, {
+      method, headers: { authorization }, redirect: method === 'POST' ? 'error' : 'follow',
+      signal: AbortSignal.timeout(30_000),
+    });
     if (!response.ok) throw new Error(`Central Portal ${path} returned HTTP ${response.status}`);
     return response;
   }
 
   return {
+    deploymentName: name,
     async find() {
       const response = await request('deployments', { namespace: group, deploymentName: name });
       const { deployments, pageCount } = await response.json();
@@ -92,14 +96,31 @@ function portal(identity, gitHead) {
   }
 }
 
-// Both the normal release and the tagged retry use the same Portal deployment.
-export async function stageDeployment(client, poll = until) {
-  let deployment = await client.find();
-  if (!deployment) {
-    // If the upload succeeded but its response was lost, the next run finds the deployment by name.
-    await client.upload();
-    deployment = await poll(() => client.find(), Boolean, 'the uploaded deployment');
+// Observe the Portal after a write even if its response was lost.
+async function reconcile(mutate, observe, diagnostic) {
+  let mutationError;
+  try {
+    await mutate?.();
+  } catch (error) {
+    mutationError = error;
+    console.warn(`${error.message}. Checking the outcome in Central Portal.`);
   }
+  try {
+    return await observe();
+  } catch (error) {
+    const cause = mutationError ? new AggregateError([mutationError, error]) : error;
+    throw new Error(diagnostic, { cause });
+  }
+}
+
+// A rerun may see an empty search index even when the original upload was accepted.
+export async function stageDeployment(client, poll = until, { allowUpload = false } = {}) {
+  const name = client.deploymentName ?? 'the release coordinates';
+  const deployment = await client.find() ?? await reconcile(
+    allowUpload ? () => client.upload() : undefined,
+    () => poll(() => client.find(), Boolean, `Central deployment ${name}`),
+    `Cannot reconcile Central upload for ${name}. Inspect Central Portal and follow the release recovery runbook.`,
+  );
   await validatedDeployment(client, deployment, poll);
 }
 
@@ -113,17 +134,20 @@ async function validatedDeployment(client, deployment, poll) {
   return state;
 }
 
-export async function publishDeployment(client, poll = until) {
-  const deployment = await client.find();
-  if (!deployment) throw new Error('No staged Central deployment exists for this tag');
+export async function publishDeployment(client, poll = until, { allowPromotion = false } = {}) {
+  const deployment = await reconcile(
+    undefined,
+    () => poll(() => client.find(), Boolean, 'the staged deployment for this tag'),
+    'Cannot locate the staged Central deployment for this tag. Inspect Central Portal and follow the recovery runbook.',
+  );
   const id = deployment.deploymentId;
   const state = await validatedDeployment(client, deployment, poll);
   if (state === 'VALIDATED') {
-    await client.promote(id);
-    const published = await poll(
-      () => client.readState(id),
-      (state) => state !== 'VALIDATED' && !waiting.has(state),
-      id,
+    // A published tag can outlive a promotion request whose result is still delayed.
+    const published = await reconcile(
+      allowPromotion ? () => client.promote(id) : undefined,
+      () => poll(() => client.readState(id), (state) => state !== 'VALIDATED' && !waiting.has(state), id),
+      `Cannot reconcile Central promotion for ${id}. Inspect Central Portal and follow the release recovery runbook.`,
     );
     if (published !== 'PUBLISHED') {
       throw new Error(`Central deployment ${id} ended in ${published}; inspect it in Central Portal`);
@@ -139,13 +163,13 @@ function clientFor(version, gitHead) {
   return portal(identity, gitHead);
 }
 
-export async function prepare(_config, { nextRelease }) {
+export async function prepare(_config, { nextRelease, env }) {
   const { version, gitHead } = nextRelease;
-  await stageDeployment(clientFor(version, gitHead));
+  await stageDeployment(clientFor(version, gitHead), until, { allowUpload: env.GITHUB_RUN_ATTEMPT === '1' });
 }
 
 export async function publish(_config, { nextRelease }) {
-  await resumePublication(nextRelease.version, nextRelease.gitHead);
+  await publishDeployment(clientFor(nextRelease.version, nextRelease.gitHead), until, { allowPromotion: true });
 }
 
 export async function resumePublication(version, gitHead) {

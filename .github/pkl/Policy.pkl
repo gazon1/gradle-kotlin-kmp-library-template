@@ -54,7 +54,7 @@ function gradleLane(label: String, target: String): Job = new {
     checkout
     mise
     gradleSetup
-    new { run = "make " + target }
+    new { run = "just " + target }
   }
 }
 
@@ -92,7 +92,7 @@ function lanes(selectedProfile: "jvm"|"android-jvm"): Mapping<String, Job> = new
     steps {
       checkout
       mise
-      new { run = "make lint" }
+      new { run = "just lint" }
     }
   }
   ["detekt"] = gradleLane("Detekt", "detekt")
@@ -103,7 +103,7 @@ function lanes(selectedProfile: "jvm"|"android-jvm"): Mapping<String, Job> = new
     steps {
       checkout
       mise
-      new { run = "make workflows-check" }
+      new { run = "just workflows-check" }
     }
   }
   ["release-policy"] = new {
@@ -111,7 +111,7 @@ function lanes(selectedProfile: "jvm"|"android-jvm"): Mapping<String, Job> = new
     steps {
       fullCheckout
       mise
-      new { run = "make release-policy" }
+      new { run = "just release-policy" }
       new {
         run = "node scripts/lint-commits.mjs"
       }

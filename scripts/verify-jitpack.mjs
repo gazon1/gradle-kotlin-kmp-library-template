@@ -83,15 +83,18 @@ export function assertJitpackMetadata(metadata, identity, profile, metadataUrl) 
   const redirects = metadata.variants?.flatMap((variant) => variant['available-at'] ?? []) ?? [];
   if (!['jvm', 'android-jvm'].includes(profile)) throw new Error(`Unknown library profile: ${profile}`);
   const targets = profile === 'android-jvm' ? ['jvm', 'android'] : ['jvm'];
-  const selectsTarget = (target) => {
+  const expected = new Map(targets.map((target) => {
     const module = `${artifact}-${target}`;
-    const targetUrl = new URL(`../../${module}/${version}/${module}-${version}.module`, metadataUrl).href;
-    return redirects.some((redirect) =>
-      redirect.group === group && redirect.module === module && redirect.version === version &&
-      redirect.url && new URL(redirect.url, metadataUrl).href === targetUrl,
-    );
-  };
-  if (metadata.component?.version !== version || !targets.every(selectsTarget)) {
+    return [module, new URL(`../../${module}/${version}/${module}-${version}.module`, metadataUrl).href];
+  }));
+  if (
+    metadata.component?.version !== version ||
+    !targets.every((target) => redirects.some((redirect) => redirect.module === `${artifact}-${target}`)) ||
+    !redirects.every((redirect) =>
+      redirect.group === group && redirect.version === version && redirect.url &&
+      new URL(redirect.url, metadataUrl).href === expected.get(redirect.module),
+    )
+  ) {
     throw new Error(`JitPack metadata does not redirect ${version} to the ${targets.join(' and ')} artifacts on JitPack.`);
   }
 }

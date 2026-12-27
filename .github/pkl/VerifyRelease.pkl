@@ -38,7 +38,7 @@ jobs = new Mapping {
       new {
         name = "Run the isolated consumer against JitPack"
         env { JITPACK_VERSION = "${{ inputs.tag }}" }
-        run = "make verify-jitpack"
+        run = "just verify-jitpack"
       }
     }
   }

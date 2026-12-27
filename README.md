@@ -11,8 +11,8 @@ Install [mise](https://mise.jdx.dev/getting-started.html), clone your repository
 
 ```sh
 mise trust
-make setup
-mise exec -- make build test
+mise exec -- just setup
+mise exec -- just build test
 ```
 
 The Gradle Wrapper downloads the pinned Gradle distribution. You can also use `mise exec -- ./gradlew check`.
@@ -26,30 +26,32 @@ To include Android, install the SDK platform specified by `android-compile-sdk` 
 ```sh
 printf '%s\n' android-jvm > gradle/library-profile.txt
 mise exec -- ./gradlew :lib:updateKotlinAbi
-mise exec -- make workflows android api consumer
+mise exec -- just workflows android api consumer
 ```
 
 Commit the updated profile, ABI dump, and generated workflows together. Use `lib/src/androidMain` for Android code and `lib/src/androidHostTest` for Android host tests. The Android lane runs the shared tests on the Android host test target and compiles the AAR. The JVM lane runs shared and JVM-specific tests on JUnit Platform.
 
 ## Local commands and CI
 
-Run these commands under `mise exec --`, or activate mise in your shell first.
+Run these commands under `mise exec --`, or activate mise in your shell first. Use `just`
+to list the recipes. The shortcuts also have module forms, such as `just tests::jvm` and
+`just pkl-workflows::check`.
 
 | Command | What it checks or builds |
 | --- | --- |
-| `make build` | Library JVM JAR and example distribution |
-| `make test` | JVM and example tests, required JUnit XML reports, and production coverage |
-| `make android` | Android AAR and host tests with required JUnit XML reports |
-| `make lint` / `make format` | Standalone ktlint check / formatting. Kotlin line length is 100 columns |
-| `make detekt` | Detekt semantic analysis of Kotlin sources |
-| `make api` | Kotlin binary API against the committed profile baseline |
-| `make consumer` | Publish to an isolated file repository and resolve the artifact from a separate Gradle build |
-| `JITPACK_VERSION=vX.Y.Z mise exec -- make verify-jitpack` | Verify an immutable JitPack tag from a clean consumer |
-| `make coverage` | Required Kover verification and HTML/XML reports in `build/reports/kover` |
-| `make docs` | Dokka HTML in `docs/public/apidocs` |
-| `make workflows` / `make workflows-check` | Regenerate workflow YAML / check drift, policy tests, actionlint, and YAML validation |
-| `make release-policy` / `make release-dry-run` | Test release rules and recovery / preview the selected version and notes |
-| `make publish` | Publish the development version to Maven Local without credentials |
+| `just build` | Library JVM JAR and example distribution |
+| `just test` | JVM and example tests, required JUnit XML reports, and production coverage |
+| `just android` | Android AAR and host tests with required JUnit XML reports |
+| `just lint` / `just format` | Standalone ktlint check / formatting. Kotlin line length is 100 columns |
+| `just detekt` | Detekt semantic analysis of Kotlin sources |
+| `just api` | Kotlin binary API against the committed profile baseline |
+| `just consumer` | Publish to an isolated file repository and resolve the artifact from a separate Gradle build |
+| `JITPACK_VERSION=vX.Y.Z mise exec -- just verify-jitpack` | Verify an immutable JitPack tag from a clean consumer |
+| `just coverage` | Required Kover verification and HTML/XML reports in `build/reports/kover` |
+| `just docs` | Dokka HTML in `docs/public/apidocs` |
+| `just workflows` / `just workflows-check` | Regenerate workflow YAML / check drift, policy tests, actionlint, and YAML validation |
+| `just release-policy` / `just release-dry-run` | Test release rules and recovery / preview the selected version and notes |
+| `just publish` | Publish the development version to Maven Local without credentials |
 
 Require the GitHub Actions check named **CI gate** in the `main` branch protection or ruleset. The gate requires every lane for the selected profile to succeed. The test lanes retain JUnit XML and available coverage reports through GitHub Actions artifacts. Kover counts only `:lib`. The JVM baseline is 86.4% instruction coverage (133 of 154 instructions) and the configured floor is 30%. To accept a deliberate ABI change, run `mise exec -- ./gradlew :lib:updateKotlinAbi` and review the API diff.
 
@@ -61,11 +63,11 @@ Dependency graph submission runs only on pushes to `main`. It has its own `conte
 - `gradle/wrapper/gradle-wrapper.properties` pins Gradle and its distribution checksum.
 - `gradle/libs.versions.toml` pins Kotlin, AGP, SDK API level and Gradle dependencies.
 - `package.json` and `package-lock.json` pin the Node release tools. CI uses `npm ci --ignore-scripts`.
-- `.github/pkl` owns the workflow sources. The action lock records a full SHA and upstream tag for each action. After an action lock change, run `mise exec -- make workflows workflows-check` and commit the generated YAML.
+- `.github/pkl` owns the workflow sources. The action lock records a full SHA and upstream tag for each action. After an action lock change, run `mise exec -- just workflows workflows-check` and commit the generated YAML.
 
 Renovate tracks the wrapper, version catalog, Gradle plugins, mise tools, Node packages, and action lock. It only automerges AssertJ patch updates for the JVM examples after checks pass. Configure **CI gate** as required on `main` before enabling automerge.
 
-Review major updates manually. Check the release notes and the [Kotlin/Gradle/AGP compatibility table](https://kotlinlang.org/docs/gradle-configure-project.html#apply-the-plugin) before changing the pins. Run the JVM and Android+JVM lanes, regenerate and inspect any ABI or workflow changes, and run `make release-policy release-dry-run`. Update the wrapper with `./gradlew wrapper --gradle-version <version> --gradle-distribution-sha256-sum <sha256>` and run the new wrapper task again so its scripts and JAR use the new version.
+Review major updates manually. Check the release notes and the [Kotlin/Gradle/AGP compatibility table](https://kotlinlang.org/docs/gradle-configure-project.html#apply-the-plugin) before changing the pins. Run the JVM and Android+JVM lanes, regenerate and inspect any ABI or workflow changes, and run `just release-policy release-dry-run`. Update the wrapper with `./gradlew wrapper --gradle-version <version> --gradle-distribution-sha256-sum <sha256>` and run the new wrapper task again so its scripts and JAR use the new version.
 
 ## Releases
 

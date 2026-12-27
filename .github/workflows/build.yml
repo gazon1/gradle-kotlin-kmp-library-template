@@ -28,7 +28,7 @@ jobs:
         cache-provider: basic
         add-job-summary-as-pr-comment: never
         dependency-graph: disabled
-    - run: make test
+    - run: just test
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       if: ${{ !cancelled() }}
       continue-on-error: true
@@ -57,7 +57,7 @@ jobs:
         cache-provider: basic
         add-job-summary-as-pr-comment: never
         dependency-graph: disabled
-    - run: make build
+    - run: just build
   ktlint:
     name: ktlint
     runs-on: ubuntu-24.04
@@ -71,7 +71,7 @@ jobs:
     - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
       with:
         version: 2026.11.0
-    - run: make lint
+    - run: just lint
   detekt:
     name: Detekt
     runs-on: ubuntu-24.04
@@ -90,7 +90,7 @@ jobs:
         cache-provider: basic
         add-job-summary-as-pr-comment: never
         dependency-graph: disabled
-    - run: make detekt
+    - run: just detekt
   api:
     name: Binary API validation
     runs-on: ubuntu-24.04
@@ -109,7 +109,7 @@ jobs:
         cache-provider: basic
         add-job-summary-as-pr-comment: never
         dependency-graph: disabled
-    - run: make api
+    - run: just api
   consumer:
     name: External consumer
     runs-on: ubuntu-24.04
@@ -128,7 +128,7 @@ jobs:
         cache-provider: basic
         add-job-summary-as-pr-comment: never
         dependency-graph: disabled
-    - run: make consumer
+    - run: just consumer
   workflow-validation:
     name: Workflow validation
     runs-on: ubuntu-24.04
@@ -142,7 +142,7 @@ jobs:
     - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
       with:
         version: 2026.11.0
-    - run: make workflows-check
+    - run: just workflows-check
   release-policy:
     name: Release policy
     runs-on: ubuntu-24.04
@@ -157,7 +157,7 @@ jobs:
     - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
       with:
         version: 2026.11.0
-    - run: make release-policy
+    - run: just release-policy
     - run: node scripts/lint-commits.mjs
   ci-gate:
     name: CI gate

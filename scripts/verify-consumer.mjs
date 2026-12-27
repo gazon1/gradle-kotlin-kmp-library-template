@@ -4,12 +4,17 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
 export const gradle = (...args) => {
-  const { GITHUB_TOKEN, MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD,
-    ORG_GRADLE_PROJECT_signingInMemoryKey, ORG_GRADLE_PROJECT_signingInMemoryKeyPassword, ...cleanEnv } = process.env;
+  const {
+    GITHUB_TOKEN, GH_TOKEN, MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD,
+    ORG_GRADLE_PROJECT_mavenCentralUsername, ORG_GRADLE_PROJECT_mavenCentralPassword,
+    ORG_GRADLE_PROJECT_signingInMemoryKey, ORG_GRADLE_PROJECT_signingInMemoryKeyPassword,
+    ORG_GRADLE_PROJECT_signingInMemoryKeyId, ...cleanEnv
+  } = process.env;
   const env = args.includes(':lib:publishToMavenCentral') ? {
     ...cleanEnv, ORG_GRADLE_PROJECT_mavenCentralUsername: MAVEN_CENTRAL_USERNAME,
     ORG_GRADLE_PROJECT_mavenCentralPassword: MAVEN_CENTRAL_PASSWORD,
     ORG_GRADLE_PROJECT_signingInMemoryKey, ORG_GRADLE_PROJECT_signingInMemoryKeyPassword,
+    ORG_GRADLE_PROJECT_signingInMemoryKeyId,
   } : cleanEnv;
   const result = spawnSync('./gradlew', args, { stdio: 'inherit', env });
   if (result.error) throw result.error;

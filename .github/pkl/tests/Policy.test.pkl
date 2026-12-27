@@ -48,7 +48,7 @@ facts {
     VerifyRelease.jobs["verify"].environment == null
     VerifyRelease.jobs["verify"].steps[1].with.ref == "refs/tags/${{ inputs.tag }}"
     !VerifyRelease.jobs["verify"].steps[1].with.`persist-credentials`
-    VerifyRelease.jobs["verify"].steps.last.run == "make verify-jitpack"
+    VerifyRelease.jobs["verify"].steps.last.run == "just verify-jitpack"
   }
 
 }

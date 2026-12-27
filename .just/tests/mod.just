@@ -1,0 +1,26 @@
+set working-directory := '../..'
+set positional-arguments
+
+[doc('Run JVM and example tests and check production coverage')]
+jvm:
+    ./gradlew :lib:verifyJvmTestResults :examples:verifyTestResults koverVerify koverXmlReport koverHtmlReport
+
+[doc('Check Kotlin formatting with ktlint')]
+lint: _ktlint
+
+[doc('Format Kotlin sources with ktlint')]
+format: (_ktlint '--format')
+
+[private]
+_ktlint *options:
+    @command -v "${KTLINT:-ktlint}" >/dev/null || { echo 'ktlint is required. Run just setup with mise.' >&2; exit 127; }
+    "${KTLINT:-ktlint}" "$@" '**/*.kt' '**/*.kts' '!**/build/**' '!**/generated/**' '!**/.gradle/**' \
+        '!**/.kotlin/**' '!**/node_modules/**' '!docs/public/**'
+
+[doc('Analyze Kotlin sources with Detekt')]
+detekt:
+    ./gradlew :lib:detekt :examples:detekt :docs:detekt
+
+[doc('Verify production coverage and generate reports')]
+coverage:
+    ./gradlew koverVerify koverXmlReport koverHtmlReport

@@ -24,7 +24,7 @@ Maven Central is the default release channel. Set `JITPACK_ENABLED=true` for bot
 
 ## Preview and publish
 
-Run `mise exec -- make release-dry-run` or manually dispatch **Semantic release** on `main`. Dry run analyzes a temporary local Git remote with no publisher plugins. It displays the proposed version and notes without writing to GitHub or Central. For development, `mise exec -- make publish` publishes an unsigned snapshot to Maven Local.
+Run `mise exec -- just release-dry-run` or manually dispatch **Semantic release** on `main`. Dry run analyzes a temporary local Git remote with no publisher plugins. It displays the proposed version and notes without writing to GitHub or Central. For development, `mise exec -- just publish` publishes an unsigned snapshot to Maven Local.
 
 Publication starts on a push to `main` after that commit's CI gate passes. Releases run one at a time without cancelling an active publication. Maven credentials are scoped to the `maven-central` environment and passed only to the Maven publisher.
 
@@ -61,7 +61,7 @@ To repeat the verification, manually run **Verify a published release** with the
 
 ```sh
 git switch --detach vX.Y.Z
-JITPACK_VERSION=vX.Y.Z mise exec -- make verify-jitpack
+JITPACK_VERSION=vX.Y.Z mise exec -- just verify-jitpack
 ```
 
 The command creates a fresh consumer project and runs Gradle with `--refresh-dependencies`. It needs the same Android SDK as CI for the Android profile. The JitPack repository page lists the build results. For this template, check the [JitPack project page](https://jitpack.io/#gazon1/gradle-kotlin-kmp-library-template), the status at `https://jitpack.io/api/builds/com.github.gazon1/gradle-kotlin-kmp-library-template/vX.Y.Z`, and the log at `https://jitpack.io/com/github/gazon1/gradle-kotlin-kmp-library-template/vX.Y.Z/build.log`.
@@ -78,10 +78,19 @@ failure after the release is created, use the read-only retry above.
 
 ### Recover Maven Central publication
 
-Re-run the failed release job on the original CI push. The deployment name derives from the Maven coordinates, and the POM records the producing commit. A retry checks both before promotion. It reuses a validated or published deployment and stops if more than one deployment matches, if the staged POM belongs to another commit, or if Central reports a failed deployment.
+Re-run the failed job on the original CI push. Recovery checks the deployment name, Maven coordinates,
+and SCM commit. Multiple matches, a mismatched POM, or a failed deployment require operator review.
 
-- **Before Central validates:** Inspect the deployment and its validation messages. If Central shows a failed, unpublished deployment, resolve the cause and remove that failed deployment in the Portal before retrying. If the upload response was lost, confirm its state in the Portal before removing anything.
-- **Before the Git tag exists:** Re-run the original push while it is still the head of `main`. If a newer commit superseded it, confirm that the old deployment is unpublished and untagged, drop it, and let the newer gated push stage its own artifacts.
-- **After the Git tag exists:** Re-run the original push even if `main` has advanced. Recovery resumes only the existing deployment for that tag and commit. If consumer resolution failed because of propagation, the retry verifies from Central again. If verification discovers an artifact defect after publication, fix it through a new Conventional Commit and release.
-
-The release policy tests use temporary Git repositories and simulated Central deployment states. They cover an interrupted upload, interrupted promotion, consumer retry, and a deployment from the wrong commit.
+- **Before the tag exists:** A GitHub Actions rerun polls for the existing deployment. An empty
+  search can mean Central has accepted the upload and its index is still catching up. If the search
+  times out, inspect Central Portal and confirm the request outcome before allowing a fresh release
+  run. Keep new release pushes on hold while the outcome is uncertain. If Central confirms that no
+  upload was accepted, or you have resolved and dropped a terminal failed deployment, a fresh gated
+  push can stage the artifacts. If a newer commit superseded the original one, confirm the old
+  deployment is unpublished and untagged before dropping it.
+- **After the tag exists:** The rerun waits for promotion of the existing deployment and
+  re-verifies published artifacts from Central, even if `main` has advanced. If the deployment
+  stays `VALIDATED`, its previous promotion request may still be in flight. Confirm the outcome
+  in the Portal or with Sonatype Support. If Central confirms that no promotion was accepted,
+  verify the deployment ID, coordinates and SCM commit, promote that same validated deployment
+  in the Portal, then re-run the job. Fix a published artifact defect with a new release.
