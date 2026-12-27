@@ -16,8 +16,38 @@ tasks.named<Test>("jvmTest") {
     systemProperty("failFixtureTest", !providers.gradleProperty("passFixtureTests").isPresent)
     val xmlMode = providers.gradleProperty("fixtureXml").orNull
     reports.junitXml.required.set(xmlMode != "missing")
-    if (xmlMode == "empty") {
-        val report = reports.junitXml.outputLocation.file("TEST-fixture.FailingTest.xml")
-        doLast { report.get().asFile.writeText("") }
+    val replacement =
+        when (xmlMode) {
+            "empty" -> {
+                ""
+            }
+
+            "zeroTests", "mixedReports" -> {
+                """
+                <testsuite name="fixture.FailingTest" tests="0" skipped="0" failures="0" errors="0"/>
+                """.trimIndent()
+            }
+
+            "skippedTests" -> {
+                """
+                <testsuite name="fixture.FailingTest" tests="1" skipped="1" failures="0" errors="0">
+                    <testcase name="skipped" classname="fixture.FailingTest"><skipped/></testcase>
+                </testsuite>
+                """.trimIndent()
+            }
+
+            else -> {
+                null
+            }
+        }
+    if (replacement != null) {
+        val name =
+            if (xmlMode == "mixedReports") {
+                "TEST-fixture.NoTests.xml"
+            } else {
+                "TEST-fixture.FailingTest.xml"
+            }
+        val report = reports.junitXml.outputLocation.file(name)
+        doLast { report.get().asFile.writeText(replacement) }
     }
 }

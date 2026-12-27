@@ -81,6 +81,29 @@ class VerificationRegressionTest {
     }
 
     @Test
+    fun `check rejects a report with zero tests after successful JVM execution`() {
+        val report = checkRejectsReport("zeroTests", "TEST-fixture.FailingTest.xml")
+
+        report.xmlRoot().getAttribute("tests") shouldBe "0"
+    }
+
+    @Test
+    fun `check rejects a report when every test was skipped`() {
+        val suite = checkRejectsReport("skippedTests", "TEST-fixture.FailingTest.xml").xmlRoot()
+
+        suite.getAttribute("tests") shouldBe "1"
+        suite.getAttribute("skipped") shouldBe "1"
+    }
+
+    @Test
+    fun `check rejects an invalid report beside a successful report`() {
+        val report = checkRejectsReport("mixedReports", "TEST-fixture.NoTests.xml")
+
+        report.xmlRoot().getAttribute("tests") shouldBe "0"
+        report.resolveSibling("TEST-fixture.FailingTest.xml").verifyExecutedTests()
+    }
+
+    @Test
     fun `check fails for a test that ran and wrote a failure report`() {
         val result = runner("test-results", "check").buildAndFail()
 
@@ -190,6 +213,21 @@ class VerificationRegressionTest {
 
     private fun policyRunner() =
         runner("dependency-version-policy", "verifyDependencyVersionPolicy", "--offline")
+
+    private fun checkRejectsReport(
+        xmlMode: String,
+        reportName: String,
+    ): File {
+        val report = workspace.resolve("build/test-results/jvmTest/$reportName").toFile()
+        val result =
+            runner("test-results", "check", "-PpassFixtureTests", "-PfixtureXml=$xmlMode")
+                .buildAndFail()
+
+        result.task(":jvmTest")?.outcome shouldBe TaskOutcome.SUCCESS
+        result.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain "Expected executed, successful tests in $report"
+        return report
+    }
 
     private fun copyPolicySample(
         sample: String,

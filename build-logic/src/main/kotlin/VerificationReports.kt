@@ -25,6 +25,7 @@ internal fun File.xmlRoot(): Element =
 
 internal fun File.verifyExecutedTests() {
     check(isFile) { "Missing required JUnit XML report: $this" }
+    check(length() > 0) { "Missing required JUnit XML test results. Empty report: $this" }
     val suite = xmlRoot()
     check(
         suite.tagName == "testsuite" &&
