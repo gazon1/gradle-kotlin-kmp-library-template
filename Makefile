@@ -56,7 +56,7 @@ workflows-test:
 workflows-check: workflows-test
 	sh .github/scripts/check-workflows.sh
 	actionlint .github/workflows/*.yml
-	yamllint -c .github/yamllint.yml .github/workflows/*.yml .github/pkl/actions.lock.yml jitpack.yml
+	yamllint -c .github/yamllint.yml .github/workflows/*.yml .github/pkl/actions.lock.yml
 
 release-policy:
 	npm ci --ignore-scripts
