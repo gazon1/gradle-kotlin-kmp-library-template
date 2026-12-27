@@ -27,10 +27,16 @@ facts {
     Build.jobs["release"].`if`.contains("needs.ci-gate.result == 'success'")
     Build.jobs["release"].`if`.contains(Policy.trustedPush)
     Release.jobs["publish"].`if`.contains(Policy.trustedPush)
+    Release.jobs["publish"].`if`.contains(".github/workflows/build.yml@refs/heads/main")
+    Release.jobs["publish-tags"].`if`.contains(".github/workflows/build.yml@refs/heads/main")
     Release.jobs["dry-run"].`if`.contains("github.event_name == 'workflow_dispatch'")
-    Release.jobs["dry-run"].permissions["contents"] == "read"
+    Release.jobs["dry-run"].permissions == Map("contents", "read").toMapping()
     Release.jobs["dry-run"].environment == null
+    Release.jobs["dry-run"].steps.every((step) -> !step.hasProperty("env"))
+    Release.jobs["dry-run"].steps.last.run == "npm run release:dry-run"
     Release.jobs["publish"].environment.name == "maven-central"
+    Release.jobs["publish"].permissions == Map("contents", "write").toMapping()
+    Release.jobs["publish"].concurrency.group == "maven-central"
     !Release.jobs["publish"].concurrency.`cancel-in-progress`
   }
   ["JitPack release verification"] {

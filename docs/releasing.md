@@ -7,6 +7,7 @@ Semantic-release owns the version, `v${version}` tag, and generated notes. Maven
 Set the Actions variable `RELEASE_ENABLED=true` once **CI gate** is required on `main` and the GitHub Actions release token can create version tags and GitHub Releases. Attach the last already-published `vX.Y.Z` baseline tag to its original commit when migrating an existing library. A new library starts at `v1.0.0` on its first release-worthy history. Preview the decision before turning on publication.
 
 Maven Central is the default release channel. Set `JITPACK_ENABLED=true` for both channels, or combine it with `MAVEN_CENTRAL_ENABLED=false` for JitPack only. A JitPack-only repository can skip the Maven Central setup below.
+When migrating an existing Central publisher, resolve any outstanding upload for the next version before enabling this job.
 
 ## Maven Central setup
 
@@ -81,13 +82,15 @@ failure after the release is created, use the read-only retry above.
 Re-run the failed job on the original CI push. Recovery checks the deployment name, Maven coordinates,
 and SCM commit. Multiple matches, a mismatched POM, or a failed deployment require operator review.
 
-- **Before the tag exists:** A GitHub Actions rerun polls for the existing deployment. An empty
-  search can mean Central has accepted the upload and its index is still catching up. If the search
-  times out, inspect Central Portal and confirm the request outcome before allowing a fresh release
-  run. Keep new release pushes on hold while the outcome is uncertain. If Central confirms that no
-  upload was accepted, or you have resolved and dropped a terminal failed deployment, a fresh gated
-  push can stage the artifacts. If a newer commit superseded the original one, confirm the old
-  deployment is unpublished and untagged before dropping it.
+- **Before the tag exists:** The release job creates a `central-upload/` branch before uploading. Its
+  name identifies the Maven coordinates and it points to the release commit. Keep this branch while
+  the upload outcome is uncertain. Reruns and new release jobs for these coordinates poll for the
+  existing deployment while the branch exists, even when the Portal search is empty. If polling
+  times out, inspect Central Portal and contact Sonatype Support if necessary. Once Central confirms
+  that no upload was accepted, or after you have resolved and dropped a terminal failed deployment,
+  delete the exact `central-upload/` branch shown in the job log. A fresh gated push can then stage
+  the artifacts. If a newer commit superseded the original one, confirm the old deployment is
+  unpublished and untagged before dropping it and deleting the branch.
 - **After the tag exists:** The rerun waits for promotion of the existing deployment and
   re-verifies published artifacts from Central, even if `main` has advanced. If the deployment
   stays `VALIDATED`, its previous promotion request may still be in flight. Confirm the outcome

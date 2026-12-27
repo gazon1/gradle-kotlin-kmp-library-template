@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -96,6 +96,7 @@ test('a retry finds the original upload after the Portal search index catches up
   let lookupsSinceUpload = 0;
   const client = {
     find: () => uploads && ++lookupsSinceUpload >= 5 ? { deploymentId: 'original-upload' } : undefined,
+    reserveUpload: () => {},
     upload: () => {
       assert.equal(++uploads, 1, 'An ambiguous upload must not be submitted again');
       throw new Error('connection dropped after upload');
@@ -120,6 +121,122 @@ test('an empty Portal search on a retry leaves the upload unresolved', async () 
   await assert.rejects(stageDeployment(client, pollTwice), {
     message: /Cannot reconcile Central upload for com\.example-lib-1\.2\.4.*recovery runbook/,
   });
+});
+
+test('a different first-attempt run reconciles a delayed upload for the same Maven coordinates', async () => {
+  const operations = [];
+  let reserved = false;
+  let searches = 0;
+  const clientFor = (commit) => ({
+    find: () => ++searches === 5 ? { deploymentId: 'original-upload' } : undefined,
+    reserveUpload: () => {
+      operations.push(`reserve ${commit}`);
+      if (reserved) throw new Error('An upload is already recorded for these coordinates');
+      reserved = true;
+    },
+    upload: () => {
+      operations.push(`upload ${commit}`);
+      throw new Error('connection dropped after upload');
+    },
+    readState: () => 'VALIDATED',
+    assertCommit: (id) => {
+      assert.equal(id, 'original-upload');
+      if (commit !== 'original') throw new Error('wrong commit');
+    },
+  });
+
+  await assert.rejects(stageDeployment(clientFor('original'), pollTwice, { allowUpload: true }), /Cannot reconcile Central upload/);
+  await assert.rejects(stageDeployment(clientFor('newer'), pollTwice, { allowUpload: true }), /wrong commit/);
+  assert.deepEqual(operations, ['reserve original', 'upload original', 'reserve newer']);
+});
+
+test('an ambiguous upload reservation never authorizes a Central write', async () => {
+  const operations = [];
+  const client = {
+    find: () => undefined,
+    reserveUpload: () => {
+      operations.push('reserve');
+      throw new Error('connection dropped while recording upload intent');
+    },
+    upload: () => operations.push('upload'),
+  };
+
+  await assert.rejects(stageDeployment(client, pollTwice, { allowUpload: true }), /Cannot reconcile Central upload/);
+  assert.deepEqual(operations, ['reserve']);
+});
+
+test('Central prepare uses one GitHub upload ref for the same coordinates across commits', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'central-upload-intent-'));
+  const module = new URL('./central-release.mjs', import.meta.url).href;
+  try {
+    mkdirSync(join(directory, 'lib/build/publication'), { recursive: true });
+    writeFileSync(join(directory, 'lib/build/publication/identity.json'), JSON.stringify({
+      group: 'com.example', artifact: 'lib', version: '1.2.4',
+    }));
+    writeFileSync(join(directory, 'gradlew'), `#!/bin/sh
+case "$1" in
+  :lib:publicationIdentity) exit 0 ;;
+  :lib:publishToMavenCentral) printf '%s\\n' "$*" >> uploads; exit 1 ;;
+  *) exit 1 ;;
+esac
+`, { mode: 0o700 });
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', `
+      import assert from 'node:assert/strict';
+      import { readFileSync } from 'node:fs';
+      import { prepare } from ${JSON.stringify(module)};
+
+      const original = 'a'.repeat(40);
+      const newer = 'b'.repeat(40);
+      const env = {
+        GITHUB_API_URL: 'https://github-api.example.test', GITHUB_REPOSITORY: 'test/library',
+        GITHUB_TOKEN: 'test-token', GITHUB_RUN_ATTEMPT: '1',
+      };
+      const reservations = [];
+      let searches = 0;
+      globalThis.fetch = async (input, options) => {
+        const url = new URL(input);
+        if (url.origin === env.GITHUB_API_URL) {
+          assert.equal(url.pathname, '/repos/test/library/git/refs');
+          assert.equal(options.method, 'POST');
+          assert.equal(options.redirect, 'error');
+          assert.equal(options.headers.authorization, 'Bearer test-token');
+          const { ref, sha } = JSON.parse(options.body);
+          assert.match(ref, /^refs\\/heads\\/central-upload\\/1\\.2\\.4-[a-f0-9]{64}$/);
+          reservations.push({ ref, sha });
+          const status = reservations.length === 1 ? 201 : 422;
+          return Response.json({ ref, object: { sha } }, { status });
+        }
+
+        assert.equal(url.origin, 'https://central.sonatype.com');
+        assert.notEqual(options.headers.authorization, 'Bearer test-token');
+        switch (url.pathname) {
+          case '/api/v1/publisher/deployments':
+            return Response.json({ pageCount: 1, deployments: ++searches % 2 === 0 ? [
+              { deploymentId: 'first', deploymentName: 'com.example-lib-1.2.4' },
+            ] : [] });
+          case '/api/v1/publisher/status':
+            return Response.json({ deploymentState: 'VALIDATED' });
+          case '/api/v1/publisher/deployment/first/download/com/example/lib/1.2.4/lib-1.2.4.pom':
+            return new Response('<project><groupId>com.example</groupId><artifactId>lib</artifactId>' +
+              '<version>1.2.4</version><scm><tag>' + original + '</tag></scm></project>');
+          default: assert.fail('Unexpected request to ' + url);
+        }
+      };
+
+      await prepare({}, { nextRelease: { version: '1.2.4', gitHead: original }, env });
+      await assert.rejects(prepare({}, { nextRelease: { version: '1.2.4', gitHead: newer }, env }), /does not match/);
+      assert.deepEqual(reservations.map(({ sha }) => sha), [original, newer]);
+      assert.equal(reservations[0].ref, reservations[1].ref);
+      assert.equal(readFileSync('uploads', 'utf8').trim().split('\\n').length, 1);
+      assert.match(readFileSync('uploads', 'utf8'), new RegExp('-PreleaseCommit=' + original));
+    `], {
+      cwd: directory, encoding: 'utf8', timeout: 10_000,
+      env: { PATH: process.env.PATH, MAVEN_CENTRAL_USERNAME: 'test-user', MAVEN_CENTRAL_PASSWORD: 'test-password' },
+    });
+    assert.equal(result.status, 0, result.stderr + result.stdout);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test('a tagged retry observes an accepted promotion whose status is still VALIDATED', async () => {
@@ -167,6 +284,7 @@ test('an interrupted release retries the same deployment without uploading or pr
   let belongsToCommit = true;
   const client = {
     find: () => state ? { deploymentId: 'deployment-for-v1.2.4' } : undefined,
+    reserveUpload: () => {},
     upload: () => {
       uploads++;
       state = 'VALIDATED';
@@ -195,7 +313,7 @@ test('an interrupted release retries the same deployment without uploading or pr
   assert.equal(promotions, 0);
   belongsToCommit = true;
   await assert.rejects(publishDeployment(client, poll, { allowPromotion: true }), /not propagated/);
-  await publishDeployment(client, poll);
+  await publishDeployment(client, poll, { allowPromotion: true });
   assert.equal(uploads, 1);
   assert.equal(promotions, 1);
   assert.equal(verifications, 2);
@@ -239,18 +357,58 @@ test('commitlint checks a Conventional Commit squash subject', () => {
   }
 });
 
-test('the production release entry point refuses pull requests and manual dispatch', () => {
-  for (const event of ['pull_request', 'workflow_dispatch']) {
-    const result = spawnSync(process.execPath, ['scripts/release.mjs'], {
-      encoding: 'utf8',
-      env: {
-        PATH: process.env.PATH,
-        GITHUB_ACTIONS: 'true',
-        GITHUB_EVENT_NAME: event,
-        GITHUB_REF: 'refs/heads/main',
-      },
-    });
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /Publication requires the verified main-branch CI push/);
+test('the release entry point requires the verified main push and recovers an existing tag', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'release-existing-tag-'));
+  const env = { PATH: process.env.PATH };
+  const git = (...args) => execFileSync('git', args, { cwd: directory, env, encoding: 'utf8' }).trim();
+  try {
+    git('init', '-q', '--initial-branch=main');
+    git('-c', 'user.name=Release Policy', '-c', 'user.email=policy@example.test',
+      'commit', '-q', '--allow-empty', '-m', 'feat: establish a release');
+    git('tag', 'v1.0.0');
+    const output = join(directory, 'output');
+    const releaseEnv = {
+      ...env, GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main',
+      GITHUB_SHA: git('rev-parse', 'HEAD'), GITHUB_REPOSITORY: 'test/library',
+      GITHUB_WORKFLOW_REF: 'test/library/.github/workflows/build.yml@refs/heads/main',
+      GITHUB_API_URL: 'https://github-api.example.test', GITHUB_TOKEN: 'test-token', GITHUB_OUTPUT: output,
+    };
+    const module = new URL('./release.mjs', import.meta.url).href;
+    const run = (draft, overrides = {}) => spawnSync(process.execPath, ['--input-type=module', '-e', `
+      import assert from 'node:assert/strict';
+      globalThis.fetch = async (url, options) => {
+        assert.equal(url, 'https://github-api.example.test/repos/test/library/releases/tags/v1.0.0');
+        assert.equal(options.method ?? 'GET', 'GET');
+        return Response.json({ draft: ${draft} });
+      };
+      await import(${JSON.stringify(module)});
+    `], { cwd: directory, env: { ...releaseEnv, ...overrides }, encoding: 'utf8', timeout: 10_000 });
+
+    for (const overrides of [
+      { GITHUB_EVENT_NAME: 'pull_request' },
+      { GITHUB_EVENT_NAME: 'workflow_dispatch' },
+      { GITHUB_REF: 'refs/heads/unverified' },
+      { GITHUB_SHA: 'a'.repeat(40) },
+      { GITHUB_WORKFLOW_REF: 'test/library/.github/workflows/semantic-release.yml@refs/heads/main' },
+    ]) {
+      const rejected = run(false, overrides);
+      assert.equal(rejected.status, 1, rejected.stderr);
+      assert.match(rejected.stderr, /Publication requires the verified main-branch CI push/);
+    }
+    const unpublished = run(true);
+    assert.equal(unpublished.status, 1, unpublished.stderr);
+    assert.match(unpublished.stderr, /GitHub release for v1\.0\.0 is missing or unpublished/);
+    const published = run(false);
+    assert.equal(published.status, 0, published.stderr);
+    assert.equal(readFileSync(output, 'utf8'), 'tag=v1.0.0\n');
+    assert.equal(git('tag'), 'v1.0.0');
+
+    git('tag', 'v1.0.1');
+    const duplicate = run(false);
+    assert.equal(duplicate.status, 1, duplicate.stderr);
+    assert.match(duplicate.stderr, /release commit has multiple version tags/);
+    assert.equal(readFileSync(output, 'utf8'), 'tag=v1.0.0\n');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });

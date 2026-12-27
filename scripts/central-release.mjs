@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import { XMLParser } from 'fast-xml-parser';
 import { gradle, publicationIdentity, verifyConsumer } from './verify-consumer.mjs';
@@ -16,7 +17,7 @@ async function until(operation, done, description) {
   throw new Error(`Timed out waiting for ${description}; re-run the release job to resume.`);
 }
 
-function portal(identity, gitHead) {
+function portal(identity, gitHead, env) {
   const { group, artifact, version } = identity;
   const username = process.env.MAVEN_CENTRAL_USERNAME;
   const password = process.env.MAVEN_CENTRAL_PASSWORD;
@@ -49,6 +50,26 @@ function portal(identity, gitHead) {
       const matches = deployments.filter((entry) => entry.deploymentName === name);
       if (matches.length > 1) throw new Error(`Resolve duplicate deployments for ${name} in Central Portal`);
       return matches[0];
+    },
+    async reserveUpload() {
+      const key = createHash('sha256').update(JSON.stringify([group, artifact, version])).digest('hex');
+      const ref = `refs/heads/central-upload/${version}-${key}`;
+      const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN } = env;
+      console.log(`Recording Central upload intent for ${name} at ${ref}`);
+      // Only a newly created ref authorizes an upload, across runs and commits alike.
+      const response = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/git/refs`, {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30_000),
+        headers: {
+          accept: 'application/vnd.github+json', authorization: `Bearer ${GITHUB_TOKEN}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ ref, sha: gitHead }),
+      });
+      if (response.status !== 201) throw new Error(`GitHub did not create ${ref} (HTTP ${response.status})`);
+      const recorded = await response.json();
+      if (recorded?.ref !== ref || recorded.object?.sha !== gitHead) {
+        throw new Error(`GitHub returned an unexpected upload intent for ${ref}`);
+      }
     },
     upload() {
       gradle(
@@ -117,7 +138,10 @@ async function reconcile(mutate, observe, diagnostic) {
 export async function stageDeployment(client, poll = until, { allowUpload = false } = {}) {
   const name = client.deploymentName ?? 'the release coordinates';
   const deployment = await client.find() ?? await reconcile(
-    allowUpload ? () => client.upload() : undefined,
+    allowUpload ? async () => {
+      await client.reserveUpload();
+      await client.upload();
+    } : undefined,
     () => poll(() => client.find(), Boolean, `Central deployment ${name}`),
     `Cannot reconcile Central upload for ${name}. Inspect Central Portal and follow the release recovery runbook.`,
   );
@@ -157,15 +181,15 @@ export async function publishDeployment(client, poll = until, { allowPromotion =
   await client.verify();
 }
 
-function clientFor(version, gitHead) {
+function clientFor(version, gitHead, env = process.env) {
   const identity = publicationIdentity(version);
   if (identity.version !== version) throw new Error('Gradle publication version differs from the release decision');
-  return portal(identity, gitHead);
+  return portal(identity, gitHead, env);
 }
 
 export async function prepare(_config, { nextRelease, env }) {
   const { version, gitHead } = nextRelease;
-  await stageDeployment(clientFor(version, gitHead), until, { allowUpload: env.GITHUB_RUN_ATTEMPT === '1' });
+  await stageDeployment(clientFor(version, gitHead, env), until, { allowUpload: env.GITHUB_RUN_ATTEMPT === '1' });
 }
 
 export async function publish(_config, { nextRelease }) {

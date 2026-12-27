@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { assertJitpackBuild, assertJitpackMetadata } from './verify-jitpack.mjs';
 
 const identity = { group: 'com.github.example.fixture', artifact: 'lib', version: 'v1.2.3' };
@@ -58,4 +62,48 @@ test('metadata must redirect to the exact variants for the selected profile', ()
   assert.throws(() => assertJitpackMetadata(
     metadata(jvm, android, unexpectedRuntime), identity, 'android-jvm', metadataUrl,
   ), /does not redirect/);
+});
+
+test('JitPack build and artifact failures stop verification with the status and log URLs', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'jitpack-verification-'));
+  const env = { PATH: process.env.PATH, JITPACK_VERSION: identity.version, GITHUB_REPOSITORY: 'example/fixture' };
+  const git = (...args) => execFileSync('git', args, { cwd: directory, env });
+  try {
+    mkdirSync(join(directory, '.github/scripts'), { recursive: true });
+    copyFileSync(new URL('../.github/scripts/validate-release-tag.sh', import.meta.url),
+      join(directory, '.github/scripts/validate-release-tag.sh'));
+    mkdirSync(join(directory, 'gradle'));
+    writeFileSync(join(directory, 'gradle/library-profile.txt'), 'jvm\n');
+    git('init', '-q');
+    git('add', '.');
+    git('-c', 'user.name=JitPack Verification', '-c', 'user.email=jitpack@example.test',
+      'commit', '-qm', 'test: create a release fixture');
+    git('tag', identity.version);
+
+    for (const [metadataStatus, diagnostic] of [
+      [404, /JitPack reports a failed build/],
+      [403, /lib-v1\.2\.3\.module returned HTTP 403/],
+    ]) {
+      const mock = `
+        globalThis.fetch = async (input) => {
+          const url = new URL(input);
+          if (url.href === ${JSON.stringify(metadataUrl)}) return new Response(null, { status: ${metadataStatus} });
+          if (url.href === 'https://jitpack.io/api/builds/com.github.example/fixture/v1.2.3') {
+            return Response.json({ status: 'Error' });
+          }
+          throw new Error('Unexpected request to ' + url);
+        };
+      `;
+      const result = spawnSync(process.execPath, [
+        '--import', `data:text/javascript,${encodeURIComponent(mock)}`,
+        fileURLToPath(new URL('./verify-jitpack.mjs', import.meta.url)),
+      ], { cwd: directory, env, encoding: 'utf8', timeout: 10_000 });
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, diagnostic);
+      assert.match(result.stderr, /JitPack build status: https:\/\/jitpack\.io\/api\/builds\//);
+      assert.match(result.stderr, /Build log: https:\/\/jitpack\.io\/.*\/build\.log/);
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
