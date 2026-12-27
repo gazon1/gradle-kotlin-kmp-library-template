@@ -23,14 +23,13 @@ internal fun File.xmlRoot(): Element =
         .parse(this)
         .documentElement
 
-internal fun Element.hasExecutedTests(): Boolean =
-    tagName == "testsuite" && getAttribute("tests").toInt() > getAttribute("skipped").toInt()
-
 internal fun File.verifyExecutedTests() {
     check(isFile) { "Missing required JUnit XML report: $this" }
+    check(length() > 0) { "Missing required JUnit XML test results. Empty report: $this" }
     val suite = xmlRoot()
     check(
-        suite.hasExecutedTests() &&
+        suite.tagName == "testsuite" &&
+            suite.getAttribute("tests").toInt() > suite.getAttribute("skipped").toInt() &&
             suite.getAttribute("failures").toInt() == 0 &&
             suite.getAttribute("errors").toInt() == 0,
     ) { "Expected executed, successful tests in $this" }
