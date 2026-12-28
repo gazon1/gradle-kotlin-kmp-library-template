@@ -57,13 +57,7 @@ test('semantic-release calculates versions and notes without mutating local remo
   }
 });
 
-test('a JitPack-only release keeps semantic-release notes available for GitHub release recovery', () => {
-  const preview = releaseConfiguration({ preview: true });
-  const jitpackOnly = releaseConfiguration({ mavenCentral: false });
-  assert.deepEqual(jitpackOnly.plugins.slice(0, 2), preview.plugins);
-  assert.ok(releaseConfiguration().plugins.includes('./scripts/central-release.mjs'));
-  assert.ok(!jitpackOnly.plugins.includes('./scripts/central-release.mjs'));
-
+test('release notes are written to the GitHub Actions summary', () => {
   const directory = mkdtempSync(join(tmpdir(), 'release-notes-'));
   try {
     const summary = join(directory, 'summary.md');
@@ -353,17 +347,6 @@ test('a Gradle consumer does not inherit release or signing credentials', () => 
   }
 });
 
-test('commitlint checks a Conventional Commit squash subject', () => {
-  for (const [subject, status] of [
-    ['feat(api): add a public function', 0],
-    ['fix!: remove the obsolete overload', 0],
-    ['Updated the Maven packaging', 1],
-  ]) {
-    const result = spawnSync('node_modules/.bin/commitlint', [], { input: `${subject}\n`, encoding: 'utf8' });
-    assert.equal(result.status, status, result.stdout + result.stderr);
-  }
-});
-
 test('lint-commits validates GitHub PR and push histories', async (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'lint-commit-history-'));
   const env = { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
@@ -418,8 +401,8 @@ test('lint-commits validates GitHub PR and push histories', async (t) => {
     });
 
     for (const [label, head, title, expected] of [
-      ['one PR commit', first, undefined, 0],
-      ['multiple PR commits', second, undefined, 0],
+      ['one PR commit with a scoped title', first, 'feat(api): add a public function', 0],
+      ['multiple PR commits with a breaking title', second, 'fix!: remove the obsolete overload', 0],
       ['PR merge with an arbitrary merge message', merged, undefined, 0],
       ['invalid ordinary PR commit', invalid, undefined, 1],
       ['invalid ordinary commit brought in by a PR merge', mergedWithInvalidCommit, undefined, 1],

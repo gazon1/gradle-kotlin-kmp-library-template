@@ -13,12 +13,12 @@ if [[ "$(uname -sm)" != "Linux x86_64" ]]; then
     fail "This ApkSim smoke command requires Linux x86_64."
 fi
 command -v android >/dev/null ||
-    fail "Install Google Android CLI from https://developer.android.com/tools/agents/android-cli and add it to PATH."
+    fail "Run just android-sdk runtime to install Google Android CLI and the SDK packages."
 
 sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
 export APKSIM_ADB="$sdk/platform-tools/adb"
 [[ -n "$sdk" && -x "$APKSIM_ADB" ]] ||
-    fail "Set ANDROID_HOME to the Android SDK and install the platform-tools package (adb)."
+    fail "Set ANDROID_HOME to the Android SDK and run just android-sdk runtime to install adb."
 
 export ANDROID_CLI_APKSIM=1
 if ! {
@@ -26,7 +26,7 @@ if ! {
     timeout 5m android --no-metrics apksim -- version
 } >"$reports/versions.log" 2>&1; then
     cat "$reports/versions.log" >&2
-    fail "Google ApkSim is unavailable. Update Android CLI using https://developer.android.com/tools/agents/android-cli."
+    fail "Google ApkSim is unavailable. Check the Android CLI version in mise.toml and run just android-sdk runtime."
 fi
 cat "$reports/versions.log"
 if [[ -n "${APKSIM_EXPECTED_VERSION:-}" ]] &&

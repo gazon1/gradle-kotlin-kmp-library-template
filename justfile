@@ -15,6 +15,7 @@ setup:
 alias help := default
 alias build := gradle::build
 alias android := gradle::android
+alias android-sdk := gradle::android-sdk
 alias android-fixture := gradle::android-fixture
 alias android-apksim := gradle::android-apksim
 alias api := gradle::api

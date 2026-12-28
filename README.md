@@ -13,11 +13,14 @@ Install [mise](https://mise.jdx.dev/getting-started.html) and trust this checkou
 the JDK 21 Gradle runtime, the JDK 17 toolchain, and the pinned CLI tools.
 
 ```bash
+mise trust
 mise exec -- just setup
 mise exec -- just build test
 ```
 
 Run the commands below in a mise-activated shell, or prefix them with `mise exec --`.
+On a fresh machine, `mise install --locked` uses the recorded tool downloads and installs
+the pinned `uv` needed to restore yamllint's dependency lock.
 
 ## Choose a library profile
 
@@ -44,8 +47,26 @@ The original `kotlin-convention` ID also selects this profile.
 ### Android + JVM
 
 Set `gradle/library-profile.txt` to `android-jvm`. Settings then enable the Google repository.
-Install the Android platform and build tools declared in `gradle/libs.versions.toml`, and point
-`ANDROID_HOME` to the SDK. Replace the JVM profile plugin in `lib/build.gradle.kts`
+Point `ANDROID_HOME` to your Android SDK directory and run `just android-sdk`.
+
+```bash
+export ANDROID_HOME="$HOME/Android/Sdk"
+just android-sdk
+```
+
+The recipe also accepts `ANDROID_SDK_ROOT` when `ANDROID_HOME` is unset. GitHub Actions
+uses the SDK directory provided by the runner. Mise installs the pinned
+[Google Android CLI](https://developer.android.com/tools/agents/android-cli) on demand
+using the checksum in `mise.lock`. The recipe reads the required package versions
+from the Gradle catalog and passes them to `android sdk install`, which records the
+SDK license during installation in non-interactive CI. The recipe logs the CLI
+version, the SDK path, and the requested packages.
+
+If the CLI reports a version from an older installation, set
+`ANDROID_USER_HOME="$HOME/.android-kmp-template"` for the Android commands to use
+a separate Android settings directory.
+
+Replace the JVM profile plugin in `lib/build.gradle.kts`
 with the three profile declarations below and keep the other library plugins.
 
 ```kotlin
@@ -73,15 +94,15 @@ and compile independent consumers against its staged artifacts.
 
 #### Android runtime smoke test
 
-On Linux x86_64, install the [Google Android CLI](https://developer.android.com/tools/agents/android-cli)
-and add `android` to `PATH`. Set `ANDROID_HOME` to an SDK with the catalog's Android
-platform and Build Tools plus `platform-tools`. Run `just android-apksim` without
-Android Studio or a running emulator. The command enables experimental ApkSim, builds
-the fixture's instrumentation APK, and runs it on a headless ApkSim instance.
+On Linux x86_64, run `just android-sdk runtime` to include the catalog's pinned
+`platform-tools` package. Then run `just android-apksim`. The command enables
+experimental ApkSim, builds the fixture's instrumentation APK, and runs it on a
+headless ApkSim instance.
 The first run downloads the ApkSim pack. If the local ADB port is occupied, select
 another with `APKSIM_PORT=5588 just android-apksim`.
 
-CI pins Android CLI 1.1.17205650 and ApkSim 0.1.0-bazel (Android 17, API 37).
+CI uses the Android CLI pinned in [mise.toml](mise.toml) and ApkSim 0.1.0-bazel
+(Android 17, API 37).
 The runtime test checks Android framework calls in a running APK. Emulator or device
 testing is still needed for Play Services, real hardware, and broader system behavior.
 The required Android fixture job uploads JUnit XML, the instrumentation output, and
@@ -147,7 +168,7 @@ Local builds and tests require no publishing credentials.
   lane for either library profile. With `android-jvm`, it also requires the Android build
   and host tests for `:lib`. Test report uploads are best-effort and the verification tasks
   fail when required reports are absent.
-- Android jobs install the Android SDK packages declared in the catalog using the runner's SDK tools.
+- Android jobs run `just android-sdk`. Only the ApkSim job also installs Platform Tools.
 - The `dependency-submission` job requires Dependency Graph to be enabled in
   the repository's **Settings → Advanced Security**.
   [GitHub instructions](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/enable-dependency-graph)
