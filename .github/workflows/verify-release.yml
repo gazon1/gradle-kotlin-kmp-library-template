@@ -1,4 +1,4 @@
-# Generated from .github/pkl. DO NOT EDIT.
+# Generated from config/workflows. DO NOT EDIT.
 name: Verify a published release
 'on':
   workflow_call:

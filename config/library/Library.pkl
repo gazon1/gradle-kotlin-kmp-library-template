@@ -1,0 +1,6 @@
+module com.example.template.config.Library
+
+import "../env/Environment.pkl"
+
+/// Typed configuration owned by this reusable library template.
+profile: String = new Environment.Inputs {}.libraryProfile

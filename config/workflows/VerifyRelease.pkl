@@ -28,7 +28,7 @@ jobs = new Mapping {
         name = "Validate release tag"
         shell = "bash"
         env { JITPACK_VERSION = "${{ inputs.tag }}" }
-        run = read("../scripts/validate-release-tag.sh").text
+        run = read("../../.github/scripts/validate-release-tag.sh").text
       }
       (Policy.checkout) {
         with { ref = "refs/tags/${{ inputs.tag }}" }

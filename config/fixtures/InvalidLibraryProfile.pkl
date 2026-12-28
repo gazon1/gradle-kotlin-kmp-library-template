@@ -1,0 +1,7 @@
+module InvalidLibraryProfile
+
+import "../env/Environment.pkl"
+
+inputs = new Environment.Inputs {
+  libraryProfile = "ios"
+}

@@ -177,7 +177,7 @@ function gate(required: Mapping<String, Job>): Job = new {
       name = "Require every CI lane to succeed"
       shell = "bash"
       run =
-        read("../scripts/ci-gate.sh").text.trim() + "\n\n" +
+        read("../../.github/scripts/ci-gate.sh").text.trim() + "\n\n" +
         "require_success " + required.keys.toList()
           .map((job) -> "'\(job)=${{ needs.\(job).result }}'")
           .join(" ")

@@ -1,0 +1,7 @@
+module ProfileOutput
+
+import "../library/Library.pkl"
+
+output {
+  text = Library.profile + "\n"
+}
