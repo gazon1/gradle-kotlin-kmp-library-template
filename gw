@@ -15,7 +15,7 @@ if [[ -n "${CI:-}" ]]; then
 fi
 
 if ! command -v heavy >/dev/null 2>&1; then
-    echo 'heavy is required for local Gradle builds. Run mise trust, then mise install --locked.' >&2
+    echo 'heavy is required for local Gradle builds. Run mise trust, then mise install.' >&2
     exit 127
 fi
 

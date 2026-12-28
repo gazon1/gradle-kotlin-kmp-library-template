@@ -44,7 +44,7 @@ The documentation is published on ... .
 Use the `justfile` to run common Gradle and CI tasks.
 
 Review and trust the project with [mise](https://mise.jdx.dev/getting-started.html), then run
-`mise install --locked`. In each new worktree, review and trust its `mise.toml` when prompted;
+`mise install`. In each new worktree, review and trust its `mise.toml` when prompted;
 mise resolves the wrapper path from that worktree's config root. Run `just agent` to start Codex
 with the mise environment, or `mise exec -- codex` directly. Codex and its child processes inherit
 mise's PATH and environment. Run `just agent-check` to inspect prerequisites without installing tools.

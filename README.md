@@ -14,11 +14,11 @@ install the pinned tools. This includes the `heavy` machine-wide build semaphore
 
 ```bash
 mise trust
-mise install --locked
+mise install
 just agent
 ```
 
-For ordinary development, run `mise trust`, `mise install --locked`, then `gradle build` in a
+For ordinary development, run `mise trust`, `mise install`, then `gradle build` in a
 mise-activated shell (or use `mise exec -- gradle build`). Mise selects tool versions and sets the
 project environment. Its `gradle` command wrapper routes Gradle through this worktree's `gw`.
 `just agent` starts Codex with `mise exec -- codex`; Codex and its child commands inherit the same

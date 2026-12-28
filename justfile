@@ -9,7 +9,7 @@ default:
 
 [doc('Install the pinned tools and Node dependencies')]
 setup:
-    mise install --locked
+    mise install
     mise exec -- "{{ just_executable() }}" release::install
 
 alias help := default
@@ -45,7 +45,7 @@ agent_check:
     #!/usr/bin/env bash
     set -euo pipefail
     command -v mise >/dev/null || { echo 'mise is missing. Install mise, then retry.' >&2; exit 127; }
-    command -v just >/dev/null || { echo 'just is missing. Run mise trust and mise install --locked.' >&2; exit 127; }
+    command -v just >/dev/null || { echo 'just is missing. Run mise trust and mise install.' >&2; exit 127; }
     command -v python3 >/dev/null || { echo 'python3 is required by ./gw for Gradle home setup.' >&2; exit 127; }
     test -x ./gw || { echo './gw is missing or not executable.' >&2; exit 1; }
     mise trust --show
