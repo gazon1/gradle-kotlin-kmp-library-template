@@ -42,7 +42,7 @@ facts {
     List("jvm", "android-jvm").every((profile) ->
       Policy.lanes(profile)["android-fixture"].`if` == null &&
       Policy.lanes(profile)["android-fixture"].steps.any((step) ->
-        step.hasProperty("env") && step.env.ANDROID_SDK_REQUIRED == "true") &&
+        step.hasProperty("run") && step.run.startsWith("just android-sdk runtime\n")) &&
       Policy.lanes(profile)["android-fixture"].steps.any((step) ->
         step.hasProperty("run") && step.run == "just android-fixture") &&
       Policy.lanes(profile)["android-fixture"].steps.any((step) ->
@@ -60,7 +60,8 @@ facts {
   ["required ApkSim smoke test"] {
     List("jvm", "android-jvm").every((profile) ->
       Policy.lanes(profile)["android-fixture"].steps.any((step) ->
-        step.hasProperty("name") && step.name == "Install pinned Google Android CLI") &&
+        step.hasProperty("uses") && step.uses == "actions/cache" &&
+        step.with.key.contains("steps.android-sdk.outputs.cli-version")) &&
       Policy.lanes(profile)["android-fixture"].steps.any((step) ->
         step.hasProperty("run") && step.run == "just android-apksim" &&
         !step.hasProperty("if") && !step.hasProperty("continue-on-error")) &&
@@ -103,6 +104,9 @@ facts {
     VerifyRelease.jobs["verify"].environment == null
     VerifyRelease.jobs["verify"].steps[1].with.ref == "refs/tags/${{ inputs.tag }}"
     !VerifyRelease.jobs["verify"].steps[1].with.`persist-credentials`
+    VerifyRelease.jobs["verify"].steps.any((step) ->
+      step.hasProperty("run") && step.run.contains("gradle/library-profile.txt") &&
+      step.run.contains("just android-sdk"))
     VerifyRelease.jobs["verify"].steps.last.run == "just verify-jitpack"
   }
 

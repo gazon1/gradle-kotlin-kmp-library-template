@@ -3,7 +3,6 @@ module Policy
 hidden profile: "jvm"|"android-jvm" = read("../../gradle/library-profile.txt").text.trim()
 
 hidden const runner = "ubuntu-24.04"
-local const androidCliVersion = "1.1.17205650"
 local const apksimVersion = "0.1.0-bazel"
 
 hidden checkout = new Dynamic {
@@ -36,8 +35,7 @@ hidden gradleSetup = new Dynamic {
 
 hidden androidSdk = new Dynamic {
   name = "Install Android SDK packages"
-  shell = "bash"
-  run = read("../scripts/install-android-sdk.sh").text
+  run = "just android-sdk"
 }
 
 hidden trustedPush = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
@@ -63,9 +61,7 @@ function gradleLane(label: String, target: String, selectedProfile: "jvm"|"andro
     checkout
     mise
     gradleSetup
-    when (selectedProfile == "android-jvm") {
-      (androidSdk) { env { ANDROID_SDK_REQUIRED = "true" } }
-    }
+    when (selectedProfile == "android-jvm") { androidSdk }
     new {
       run = (if (selectedProfile == "jvm") "env -u ANDROID_HOME -u ANDROID_SDK_ROOT " else "") +
         "just " + target
@@ -102,22 +98,20 @@ function lanes(selectedProfile: "jvm"|"android-jvm"): Mapping<String, Job> = new
       checkout
       mise
       gradleSetup
-      (androidSdk) { env { ANDROID_SDK_REQUIRED = "true" } }
-      new {
-        name = "Install pinned Google Android CLI"
+      (androidSdk) {
+        id = "android-sdk"
         shell = "bash"
-        env {
-          ANDROID_CLI_VERSION = androidCliVersion
-          ANDROID_CLI_SHA256 = "9f1f16d70fb7b760920750161a51d2b91f82af6493b04b8c06c6cad938d7bd3d"
-        }
-        run = read("../scripts/install-android-cli.sh").text
+        run = """
+          just android-sdk runtime
+          echo "cli-version=$(mise config get --file mise.toml tools.android-cli.version)" >> "$GITHUB_OUTPUT"
+          """
       }
       new {
         name = "Cache Google ApkSim pack"
         uses = "actions/cache"
         with {
-          path = "~/.android/cli/packs/\(androidCliVersion)/apksim"
-          key = "apksim-\(runner)-${{ runner.os }}-${{ runner.arch }}-\(androidCliVersion)-\(apksimVersion)"
+          path = "~/.android/cli/packs/${{ steps.android-sdk.outputs.cli-version }}/apksim"
+          key = "apksim-\(runner)-${{ runner.os }}-${{ runner.arch }}-${{ steps.android-sdk.outputs.cli-version }}-\(apksimVersion)"
         }
       }
       new { run = "just android-fixture" }

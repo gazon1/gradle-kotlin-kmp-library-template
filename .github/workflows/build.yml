@@ -76,53 +76,16 @@ jobs:
         add-job-summary-as-pr-comment: never
         dependency-graph: disabled
     - name: Install Android SDK packages
+      run: |-
+        just android-sdk runtime
+        echo "cli-version=$(mise config get --file mise.toml tools.android-cli.version)" >> "$GITHUB_OUTPUT"
+      id: android-sdk
       shell: bash
-      run: |
-        if [ "${ANDROID_SDK_REQUIRED:-}" = true ] || [ "$(cat gradle/library-profile.txt)" = android-jvm ]; then
-            sdk=$(sed -n 's/^android-compile-sdk = "\([^"]*\)"$/\1/p' gradle/libs.versions.toml)
-            tools=$(sed -n 's/^android-build-tools = "\([^"]*\)"$/\1/p' gradle/libs.versions.toml)
-            test -n "$sdk"
-            test -n "$tools"
-            sdkmanager_path=$(command -v sdkmanager || true)
-            if [ -z "$sdkmanager_path" ]; then
-                sdkmanager_path="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}/cmdline-tools/latest/bin/sdkmanager"
-                if [ ! -x "$sdkmanager_path" ]; then
-                    echo "Android SDK command-line tools are missing. Install sdkmanager or set ANDROID_HOME." >&2
-                    exit 1
-                fi
-            fi
-            (set +o pipefail; yes | "$sdkmanager_path" --licenses >/dev/null)
-            "$sdkmanager_path" --install "platforms;android-$sdk" "build-tools;$tools" platform-tools
-        fi
-      env:
-        ANDROID_SDK_REQUIRED: 'true'
-    - name: Install pinned Google Android CLI
-      shell: bash
-      env:
-        ANDROID_CLI_VERSION: 1.1.17205650
-        ANDROID_CLI_SHA256: 9f1f16d70fb7b760920750161a51d2b91f82af6493b04b8c06c6cad938d7bd3d
-      run: |
-        set -euo pipefail
-
-        install_dir="$RUNNER_TEMP/android-cli"
-        mkdir -p "$install_dir"
-        curl --fail --silent --show-error --location --retry 3 \
-            "https://dl.google.com/android/cli/$ANDROID_CLI_VERSION/linux_x86_64/android" \
-            --output "$install_dir/android"
-        printf '%s  %s\n' "$ANDROID_CLI_SHA256" "$install_dir/android" | sha256sum --check
-        chmod +x "$install_dir/android"
-        version=$("$install_dir/android" --no-metrics --version)
-        echo "Android CLI: $version"
-        if [ "$version" != "$ANDROID_CLI_VERSION" ]; then
-            echo "Expected Android CLI $ANDROID_CLI_VERSION, got $version." >&2
-            exit 1
-        fi
-        echo "$install_dir" >> "$GITHUB_PATH"
     - name: Cache Google ApkSim pack
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ~/.android/cli/packs/1.1.17205650/apksim
-        key: apksim-ubuntu-24.04-${{ runner.os }}-${{ runner.arch }}-1.1.17205650-0.1.0-bazel
+        path: ~/.android/cli/packs/${{ steps.android-sdk.outputs.cli-version }}/apksim
+        key: apksim-ubuntu-24.04-${{ runner.os }}-${{ runner.arch }}-${{ steps.android-sdk.outputs.cli-version }}-0.1.0-bazel
     - run: just android-fixture
     - name: Run Android instrumentation on ApkSim
       run: just android-apksim

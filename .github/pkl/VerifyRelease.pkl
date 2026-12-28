@@ -35,7 +35,14 @@ jobs = new Mapping {
       }
       Policy.mise
       Policy.gradleSetup
-      Policy.androidSdk
+      (Policy.androidSdk) {
+        // The checkout is the supplied tag, which can select a different profile.
+        run = """
+          if [ "$(cat gradle/library-profile.txt)" = android-jvm ]; then
+            just android-sdk
+          fi
+          """
+      }
       new {
         name = "Run the isolated consumer against JitPack"
         env { JITPACK_VERSION = "${{ inputs.tag }}" }
