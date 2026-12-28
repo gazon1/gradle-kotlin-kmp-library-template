@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -161,13 +161,17 @@ test('an ambiguous upload reservation never authorizes a Central write', async (
 
 test('Central prepare uses one GitHub upload ref for the same coordinates across commits', () => {
   const directory = mkdtempSync(join(tmpdir(), 'central-upload-intent-'));
-  const module = new URL('./central-release.mjs', import.meta.url).href;
+  const repository = join(directory, 'repository');
+  const scripts = join(repository, 'scripts');
   try {
     mkdirSync(join(directory, 'lib/build/publication'), { recursive: true });
+    mkdirSync(scripts, { recursive: true });
+    cpSync(new URL('.', import.meta.url), scripts, { recursive: true });
+    symlinkSync(new URL('../node_modules/', import.meta.url), join(repository, 'node_modules'), 'dir');
     writeFileSync(join(directory, 'lib/build/publication/identity.json'), JSON.stringify({
       group: 'com.example', artifact: 'lib', version: '1.2.4',
     }));
-    writeFileSync(join(directory, 'gradlew'), `#!/bin/sh
+    writeFileSync(join(repository, 'gw'), `#!/bin/sh
 case "$1" in
   :lib:publicationIdentity) exit 0 ;;
   :lib:publishToMavenCentral) printf '%s\\n' "$*" >> uploads; exit 1 ;;
@@ -177,7 +181,7 @@ esac
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', `
       import assert from 'node:assert/strict';
       import { readFileSync } from 'node:fs';
-      import { prepare } from ${JSON.stringify(module)};
+      import { prepare } from ${JSON.stringify(pathToFileURL(join(scripts, 'central-release.mjs')).href)};
 
       const original = 'a'.repeat(40);
       const newer = 'b'.repeat(40);
@@ -322,6 +326,8 @@ test('an interrupted release retries the same deployment without uploading or pr
 
 test('a Gradle consumer does not inherit release or signing credentials', () => {
   const directory = mkdtempSync(join(tmpdir(), 'consumer-credentials-'));
+  const repository = join(directory, 'repository');
+  const scripts = join(repository, 'scripts');
   const secrets = [
     'GITHUB_TOKEN', 'GH_TOKEN', 'MISE_GITHUB_TOKEN', 'MAVEN_CENTRAL_USERNAME', 'MAVEN_CENTRAL_PASSWORD',
     'ORG_GRADLE_PROJECT_mavenCentralUsername', 'ORG_GRADLE_PROJECT_mavenCentralPassword',
@@ -329,8 +335,10 @@ test('a Gradle consumer does not inherit release or signing credentials', () => 
     'ORG_GRADLE_PROJECT_signingInMemoryKeyId',
   ];
   try {
-    writeFileSync(join(directory, 'gradlew'), '#!/bin/sh\nenv\n', { mode: 0o700 });
-    const helper = new URL('./verify-consumer.mjs', import.meta.url).href;
+    mkdirSync(scripts, { recursive: true });
+    cpSync(new URL('.', import.meta.url), scripts, { recursive: true });
+    writeFileSync(join(repository, 'gw'), '#!/bin/sh\nenv\n', { mode: 0o700 });
+    const helper = pathToFileURL(join(scripts, 'verify-consumer.mjs')).href;
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', `
       import { gradle } from ${JSON.stringify(helper)};
       gradle(':verifyPublishedLibrary');

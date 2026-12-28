@@ -2,11 +2,11 @@ set working-directory := '../..'
 
 [doc('Build the JVM library JAR and example distribution')]
 build:
-    ./gw :lib:jvmJar :examples:assemble
+    gradle :lib:jvmJar :examples:assemble
 
 [doc('Build the Android AAR and run host tests')]
 android:
-    ./gw --continue verifyAndroidProfile
+    gradle --continue verifyAndroidProfile
 
 [doc('Install the pinned Android CLI and required Android SDK packages')]
 android-sdk $purpose="build":
@@ -38,8 +38,8 @@ android-sdk $purpose="build":
 
 [doc('Check the Android + JVM fixture and its published artifacts')]
 android-fixture:
-    ./gw --continue -PverifyAndroid verifyAndroidProfile
-    ./gw --no-configuration-cache -PverifyAndroid -PverifyPublication verifyPublishedLibrary
+    gradle --continue -PverifyAndroid verifyAndroidProfile
+    gradle --no-configuration-cache -PverifyAndroid -PverifyPublication verifyPublishedLibrary
 
 [doc('Run the Android runtime smoke test on Google ApkSim')]
 android-apksim:
@@ -89,7 +89,7 @@ _android-apksim-prepare:
 [private]
 _android-apksim-build:
     echo 'Building the Android instrumentation APK'
-    ./gw -PverifyAndroid -PverifyAndroidRuntime :android-library:assembleAndroidDeviceTest
+    gradle -PverifyAndroid -PverifyAndroidRuntime :android-library:assembleAndroidDeviceTest
 
 [private]
 _android-apksim-run:
@@ -160,9 +160,9 @@ _android-apksim-device-info adb serial:
     #!/usr/bin/env bash
     set -euo pipefail
     {
-        "$1" devices -l
+        "{{adb}}" devices -l
         for property in ro.build.version.sdk ro.build.version.release ro.product.cpu.abi ro.product.device; do
-            value=$(timeout 5 "$1" -s "$2" shell getprop "$property")
+            value=$(timeout 5 "{{adb}}" -s "{{serial}}" shell getprop "$property")
             echo "$property=$value"
             [[ -n "$value" ]]
         done
@@ -172,25 +172,25 @@ _android-apksim-device-info adb serial:
 _android-apksim-test serial:
     #!/usr/bin/env bash
     set -euo pipefail
-    echo "Executing Android instrumentation on $1"
-    time env APKSIM_SERIAL="$1" ./gw -PverifyAndroid -PverifyAndroidRuntime :android-library:testOnApkSim
+    echo "Executing Android instrumentation on {{serial}}"
+    time env APKSIM_SERIAL="{{serial}}" gradle -PverifyAndroid -PverifyAndroidRuntime :android-library:testOnApkSim
 
 [doc('Check the public ABI against the profile baseline')]
 api:
-    ./gw :lib:checkKotlinAbi
+    gradle :lib:checkKotlinAbi
 
 [doc('Verify the staged publication in a separate Gradle build')]
 consumer:
-    ./gw --no-configuration-cache -PverifyPublication verifyPublishedLibrary
+    gradle --no-configuration-cache -PverifyPublication verifyPublishedLibrary
 
 [doc('Generate Dokka HTML documentation')]
 docs:
-    ./gw :docs:dokkaGeneratePublicationHtml
+    gradle :docs:dokkaGeneratePublicationHtml
 
 [doc('Publish the development version to Maven Local')]
 publish:
-    ./gw :lib:publishToMavenLocal
+    gradle :lib:publishToMavenLocal
 
 [doc('Remove Gradle build outputs')]
 clean:
-    ./gw clean
+    gradle clean

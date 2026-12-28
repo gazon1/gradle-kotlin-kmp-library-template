@@ -19,11 +19,4 @@ if ! command -v heavy >/dev/null 2>&1; then
     exit 127
 fi
 
-max_workers=${GW_MAX_WORKERS:-2}
-if [[ ! "$max_workers" =~ ^[1-9][0-9]*$ ]]; then
-    echo 'GW_MAX_WORKERS must be a positive integer.' >&2
-    exit 2
-fi
-
-exec heavy -- "$repo_root/gradlew" "$@" --max-workers="$max_workers" \
-    -Dorg.gradle.daemon.idletimeout=600000
+exec heavy -- "$repo_root/gradlew" "$@"

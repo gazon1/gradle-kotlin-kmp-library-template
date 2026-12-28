@@ -1,7 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const gradleLauncher = join(dirname(fileURLToPath(import.meta.url)), '..', 'gw');
 
 export const gradle = (...args) => {
   const {
@@ -16,7 +19,7 @@ export const gradle = (...args) => {
     ORG_GRADLE_PROJECT_signingInMemoryKey, ORG_GRADLE_PROJECT_signingInMemoryKeyPassword,
     ORG_GRADLE_PROJECT_signingInMemoryKeyId,
   } : cleanEnv;
-  const result = spawnSync('./gw', args, { stdio: 'inherit', env });
+  const result = spawnSync(gradleLauncher, args, { stdio: 'inherit', env });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`Gradle failed: ${args.join(' ')}`);
 };

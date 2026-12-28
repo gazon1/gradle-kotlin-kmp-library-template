@@ -13,3 +13,6 @@ yamllint = "1.38.0"
 
 [env]
 JDK_17 = { value = "{{ tools.java[1].path }}", tools = true }
+
+[wrappers.gradle]
+command = "{{ config_root }}/gw"

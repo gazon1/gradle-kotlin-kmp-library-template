@@ -19,7 +19,20 @@ SHARED_ENTRIES = (
     "caches/build-cache-1",
     "jdks",
 )
-PRIVATE_ENTRIES = {"daemon", "native", "notifications", "kotlin-profile", "workers", ".tmp"}
+SHARED_VERSION_CACHE_ENTRIES = (
+    "dependencies-accessors",
+    "expanded",
+    "file-changes",
+    "fileContent",
+    "fileHashes",
+    "generated-gradle-jars",
+    "javaCompile",
+    "jvms",
+    "md-rule",
+    "md-supplier",
+    "transforms",
+    "workerMain",
+)
 
 
 def gradle_version(repo: Path) -> str:
@@ -33,12 +46,11 @@ def gradle_version(repo: Path) -> str:
 
 
 def link_directory(private: Path, shared: Path) -> None:
-    if not shared.is_dir():
-        return
+    shared.mkdir(parents=True, exist_ok=True)
     private.parent.mkdir(parents=True, exist_ok=True)
+    if private.resolve(strict=False) == shared.resolve():
+        return
     if private.is_symlink():
-        if private.resolve(strict=False) == shared.resolve():
-            return
         return  # A foreign or dangling link is user data; leave it alone.
     if private.exists():
         return  # Preserve real directories and files already in the private home.
@@ -57,14 +69,12 @@ def prepare(repo: Path, private: Path, shared: Path) -> None:
         version = gradle_version(repo)
         shared_version = shared / "caches" / version
         private_version = private / "caches" / version
-        if shared_version.is_dir():
-            if private_version.is_symlink() or (private_version.exists() and not private_version.is_dir()):
-                return
-            private_version.mkdir(parents=True, exist_ok=True)
-            for entry in shared_version.iterdir():
-                if entry.name == "cc-keystore" or entry.name in PRIVATE_ENTRIES:
-                    continue
-                link_directory(private_version / entry.name, entry)
+        shared_version.mkdir(parents=True, exist_ok=True)
+        if private_version.is_symlink() or (private_version.exists() and not private_version.is_dir()):
+            return
+        private_version.mkdir(parents=True, exist_ok=True)
+        for name in SHARED_VERSION_CACHE_ENTRIES:
+            link_directory(private_version / name, shared_version / name)
 
 
 def main() -> int:

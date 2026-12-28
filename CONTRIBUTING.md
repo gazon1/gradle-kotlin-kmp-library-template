@@ -44,16 +44,18 @@ The documentation is published on ... .
 Use the `justfile` to run common Gradle and CI tasks.
 
 Review and trust the project with [mise](https://mise.jdx.dev/getting-started.html), then run
-`mise install --locked` followed by `mise exec -- just setup`. In a secondary worktree, repeat
-the trust and locked install steps there. Run `just agent-check` to inspect prerequisites without
-installing tools.
+`mise install --locked`. In each new worktree, review and trust its `mise.toml` when prompted;
+mise resolves the wrapper path from that worktree's config root. Run `just agent` to start Codex
+with the mise environment, or `mise exec -- codex` directly. Codex and its child processes inherit
+mise's PATH and environment. Run `just agent-check` to inspect prerequisites without installing tools.
 See [the local command table](README.md#local-commands-and-ci) for the same checks CI runs.
 
-Run `mise exec -- ./gw :lib:check` to verify only the library. Run
-`mise exec -- just format` for ktlint formatting and `mise exec -- just detekt` for semantic analysis.
+Run `gradle :lib:check` in a mise-activated shell (or `mise exec -- gradle :lib:check`) to verify
+only the library. Run `just format` for ktlint formatting and `just detekt` for semantic analysis.
 Use Conventional Commit messages and PR titles so semantic-release can calculate versions and notes.
 
-Use `./gw` or a `just` recipe for local Gradle builds. IDE Gradle Sync can bypass Heavy and the
-worktree-private Gradle home; delegate IDE build actions to Gradle (Preferences -> Build,
-Execution, Deployment -> Build Tools -> Gradle -> Build and run) and configure the IDE to use
-`gw` when supported.
+Use ordinary `gradle` from mise or a `just` recipe for local builds. The mise command wrapper
+routes it through `gw`, which provides a worktree-private Gradle User Home and Heavy admission
+control. A Gradle command outside mise is not guaranteed to use `gw`; `./gradlew` is separate and
+is not intercepted. IDE Gradle Sync can bypass this policy; configure the IDE to use `gw` when
+supported.

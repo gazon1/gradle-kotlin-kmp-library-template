@@ -56,3 +56,7 @@ agent_check:
     java -version
     heavy --version
     heavy --status
+
+[doc('Launch Codex with this worktree’s mise environment')]
+agent:
+    mise exec -- codex

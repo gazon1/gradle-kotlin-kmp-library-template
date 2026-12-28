@@ -1,0 +1,104 @@
+from pathlib import Path
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+MISE = shutil.which("mise")
+
+
+class GradleLauncherTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        (self.root / "scripts").mkdir()
+        shutil.copy2(Path(__file__).resolve().parents[1] / "gw", self.root / "gw")
+        (self.root / "scripts/setup_gradle_home.py").write_text("pass\n", encoding="utf-8")
+        self.log = self.root / "arguments"
+        (self.root / "gradlew").write_text(
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" >\"$GW_TEST_LOG\"\nexit \"${GW_TEST_EXIT:-0}\"\n",
+            encoding="utf-8",
+        )
+        (self.root / "gradlew").chmod(0o700)
+        bindir = self.root / "bin"
+        bindir.mkdir()
+        heavy = bindir / "heavy"
+        heavy.write_text("#!/bin/sh\nshift\nexec \"$@\"\n", encoding="utf-8")
+        heavy.chmod(0o700)
+        self.environment = {
+            **os.environ,
+            "PATH": f"{bindir}:{os.environ['PATH']}",
+            "GW_TEST_LOG": str(self.log),
+            "GRADLE_USER_HOME": str(self.root / "user-home"),
+            "CI": "true",
+        }
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def run_gw(self, *args, ci=True, exit_code="0"):
+        environment = {**self.environment, "GW_TEST_EXIT": exit_code}
+        if not ci:
+            environment.pop("CI", None)
+        return subprocess.run([str(self.root / "gw"), *args], env=environment, check=False)
+
+    def test_ci_passes_arguments_and_child_exit_code_without_heavy(self):
+        result = self.run_gw("build", "--scan", ci=True, exit_code="23")
+
+        self.assertEqual(result.returncode, 23)
+        self.assertEqual(self.log.read_text(encoding="utf-8").splitlines(), ["build", "--scan"])
+
+    def test_local_run_uses_heavy_and_preserves_gradle_arguments(self):
+        result = self.run_gw("test", "--info", ci=False)
+
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(
+            self.log.read_text(encoding="utf-8").splitlines(),
+            ["test", "--info"],
+        )
+
+    @unittest.skipUnless(MISE, "mise is required for command-wrapper integration")
+    def test_mise_entry_points_preserve_wrapper_arguments_and_exit_code(self):
+        fixture = self.root / "mise-fixture"
+        fixture.mkdir()
+        (fixture / "mise.toml").write_text(
+            '[wrappers.gradle]\ncommand = "{{ config_root }}/gw"\n', encoding="utf-8"
+        )
+        wrapper = fixture / "gw"
+        wrapper.write_text(
+            '#!/usr/bin/env bash\nprintf \'%s\\n\' "$@" >"$WRAPPER_LOG"\nexit 37\n',
+            encoding="utf-8",
+        )
+        wrapper.chmod(0o700)
+        (fixture / "mise-tasks").mkdir()
+        task = fixture / "mise-tasks/wrapper-probe"
+        task.write_text("#!/usr/bin/env bash\ngradle build --scan\n", encoding="utf-8")
+        task.chmod(0o700)
+        log = fixture / "wrapper-arguments"
+        environment = {**os.environ, "WRAPPER_LOG": str(log)}
+        entry_points = (
+            [MISE, "exec", "--", "gradle", "build", "--scan"],
+            ["bash", "-c", 'eval "$(mise activate bash)"; gradle build --scan'],
+            ["bash", "-c", 'eval "$(mise activate --shims bash)"; gradle build --scan'],
+            [MISE, "run", "wrapper-probe"],
+        )
+
+        for command in entry_points:
+            with self.subTest(command=command):
+                result = subprocess.run(
+                    command,
+                    cwd=fixture,
+                    env=environment,
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                )
+                self.assertEqual(result.returncode, 37, result.stderr + result.stdout)
+                self.assertEqual(log.read_text(encoding="utf-8").splitlines(), ["build", "--scan"])
+
+
+if __name__ == "__main__":
+    unittest.main()
