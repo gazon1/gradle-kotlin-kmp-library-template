@@ -19,6 +19,8 @@ mise exec -- just build test
 ```
 
 Run the commands below in a mise-activated shell, or prefix them with `mise exec --`.
+On a fresh machine, `mise install --locked` uses the recorded tool downloads and installs
+the pinned `uv` needed to restore yamllint's dependency lock.
 
 ## Choose a library profile
 
