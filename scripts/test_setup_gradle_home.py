@@ -69,8 +69,12 @@ class GradleHomeSetupTest(unittest.TestCase):
         self.assertEqual(os.readlink(self.private / "foreign"), str(foreign))
 
     def test_shared_cache_links_are_created_safely_in_parallel(self) -> None:
+        shared_dists = self.shared / "wrapper/dists"
+        shared_dists.mkdir(parents=True)
+        (shared_dists / "distribution.marker").write_text("ready", encoding="utf-8")
         shared_cache = self.shared / "caches" / self.version / "files-2.1"
         shared_cache.mkdir(parents=True)
+        (shared_cache / "artifact.marker").write_text("ready", encoding="utf-8")
         worktrees = []
         for index in range(2):
             worktree = self.root / f"worktree {index}"
@@ -94,6 +98,19 @@ class GradleHomeSetupTest(unittest.TestCase):
             for index, worktree in enumerate(worktrees)
         ]
         self.assertEqual([worker.wait(timeout=10) for worker in workers], [0, 0])
+        for index in range(2):
+            private = self.root / f"private {index}"
+            self.assertEqual(
+                (private / "wrapper/dists/distribution.marker").read_text(encoding="utf-8"),
+                "ready",
+            )
+            self.assertEqual(
+                (private / "caches" / self.version / "files-2.1/artifact.marker").read_text(
+                    encoding="utf-8"
+                ),
+                "ready",
+            )
+            self.assertFalse((private / "caches" / self.version / "cc-keystore").is_symlink())
 
     def test_explicit_gradle_user_home_is_not_modified(self) -> None:
         explicit = self.root / "explicit home"

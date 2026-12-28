@@ -3,6 +3,7 @@ set positional-arguments
 
 [doc('Run JVM and example tests and check production coverage')]
 jvm:
+    python3 -m unittest discover --start-directory scripts --pattern 'test_*.py'
     ./gw --no-configuration-cache -PciProfileLanes verifyJvmProfile verifyRegressions
 
 [doc('Check Kotlin formatting with ktlint')]
