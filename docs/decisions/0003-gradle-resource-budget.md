@@ -48,6 +48,30 @@ then with two builds active at once. Compare Kotlin daemon execution with
 `-Pkotlin.compiler.execution.strategy=in-process` for the same commands. Confirm the Gradle daemon
 exits after ten idle minutes in its private worktree home.
 
+For each concurrent run, use two already trusted, clean worktrees and retain each command's log,
+exit code, and `/usr/bin/time` report. Example for the JVM workload:
+
+```bash
+(
+  cd "$worktree_a"
+  /usr/bin/time -v -o /tmp/kmp-jvm-a.time \
+    mise exec -- gradle --max-workers=1 -PciProfileLanes verifyJvmProfile verifyRegressions
+) > /tmp/kmp-jvm-a.log 2>&1 &
+pid_a=$!
+(
+  cd "$worktree_b"
+  /usr/bin/time -v -o /tmp/kmp-jvm-b.time \
+    mise exec -- gradle --max-workers=1 -PciProfileLanes verifyJvmProfile verifyRegressions
+) > /tmp/kmp-jvm-b.log 2>&1 &
+pid_b=$!
+wait "$pid_a"; status_a=$?
+wait "$pid_b"; status_b=$?
+test "$status_a" -eq 0 && test "$status_b" -eq 0
+```
+
+Repeat with worker caps 1 and 2, then use the Android workload and each compiler strategy. Do not
+run two builds in the same worktree.
+
 Keep a table with command, worker cap, compiler strategy, daemon/test/Kotlin process counts, peak
 aggregate RSS, elapsed time, pressure deltas, swap activity, build result, and observed interactive
 responsiveness. Accept a default only when two concurrent builds complete without failures, at
