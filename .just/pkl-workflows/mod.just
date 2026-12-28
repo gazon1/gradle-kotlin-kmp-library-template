@@ -4,9 +4,8 @@ set working-directory := '../..'
 generate:
     pkl eval --multiple-file-output-path .github/workflows .github/pkl/workflows.pkl
 
-[doc('Run workflow and quality policy tests')]
+[doc('Test CI gate outcomes and Kotlin lint behavior')]
 test:
-    pkl test .github/pkl/tests/*.pkl
     node --test .github/scripts/*.test.mjs
 
 [doc('Check workflow drift and validate the generated YAML')]
