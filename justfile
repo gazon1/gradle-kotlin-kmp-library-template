@@ -10,7 +10,7 @@ default:
 [doc('Install the pinned tools and Node dependencies')]
 setup:
     mise install
-    mise exec -- npm ci --ignore-scripts
+    mise exec -- "{{ just_executable() }}" release::install
 
 alias help := default
 alias build := gradle::build

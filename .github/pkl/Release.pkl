@@ -12,7 +12,6 @@ permissions = new Mapping {}
 local preparation = new Listing {
   Policy.fullCheckout
   Policy.mise
-  new Dynamic { run = "npm ci --ignore-scripts" }
 }
 local trustedRelease = Policy.publication +
   " && github.workflow_ref == format('{0}/.github/workflows/build.yml@refs/heads/main', github.repository)"
@@ -28,7 +27,10 @@ local publisher = new Policy.Job {
     `cancel-in-progress` = false
   }
   outputs { ["tag"] = "${{ steps.release.outputs.tag }}" }
-  steps {}
+  steps {
+    ...preparation
+    new { run = "just release::install" }
+  }
 }
 
 local releaseStep = new Dynamic {
@@ -46,7 +48,7 @@ jobs = new Mapping {
     `if` = "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}"
     steps {
       ...preparation
-      new { run = "npm run release:dry-run" }
+      new { run = "just release-dry-run" }
     }
   }
   ["publish"] = (publisher) {
@@ -54,7 +56,6 @@ jobs = new Mapping {
     `if` = "${{ " + trustedRelease + " && " + centralEnabled + " }}"
     environment = new Dynamic { name = "maven-central" }
     steps {
-      ...preparation
       Policy.gradleSetup
       when (Policy.profile == "android-jvm") { Policy.androidSdk }
       (releaseStep) {
@@ -72,7 +73,6 @@ jobs = new Mapping {
     name = "Publish GitHub release"
     `if` = "${{ " + trustedRelease + " && !(" + centralEnabled + ") && " + jitpackEnabled + " }}"
     steps {
-      ...preparation
       (releaseStep) {
         env { PUBLISH_MAVEN_CENTRAL = "false" }
       }
