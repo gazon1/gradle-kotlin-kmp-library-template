@@ -21,20 +21,18 @@ tasks.register<Jar>(name = "dokkaJavadocJar") {
 }
 
 // Strip source-set prefixes (commonMain/, jvmMain/, etc.) from KMP sources jars
-afterEvaluate {
-    tasks.withType<Jar>().matching { it.name.endsWith("SourcesJar") }.configureEach {
-        eachFile {
-            val prefixes =
-                listOf("commonMain/", "jvmMain/", "jvmTest/", "commonTest/", "androidMain/")
-            for (prefix in prefixes) {
-                if (path.startsWith(prefix)) {
-                    path = path.removePrefix(prefix)
-                    break
-                }
+tasks.withType<Jar>().matching { it.name.endsWith("SourcesJar") }.configureEach {
+    eachFile {
+        val prefixes =
+            listOf("commonMain/", "jvmMain/", "jvmTest/", "commonTest/", "androidMain/")
+        for (prefix in prefixes) {
+            if (path.startsWith(prefix)) {
+                path = path.removePrefix(prefix)
+                break
             }
         }
-        includeEmptyDirs = false
     }
+    includeEmptyDirs = false
 }
 
 val releaseCommit = providers.gradleProperty("releaseCommit")
@@ -68,7 +66,7 @@ if (managedVerification) {
     }
 }
 
-val groupId = if (managedVerification) VERIFICATION_GROUP else project.group.toString()
+val groupId = project.group.toString()
 val artifactId = project.name
 val publicationVersion =
     if (managedVerification) {
@@ -77,6 +75,13 @@ val publicationVersion =
         project.version
             .toString()
     }
+
+extensions.create("publishedCoordinates", PublishedCoordinates::class.java).apply {
+    group.set(groupId)
+    artifact.set(artifactId)
+    version.set(publicationVersion)
+}
+
 val publicationIdentity =
     JsonOutput.toJson(
         mapOf("group" to groupId, "artifact" to artifactId, "version" to publicationVersion),
@@ -138,8 +143,8 @@ configure<MavenPublishBaseExtension> {
         developers {
             developer {
                 id = "yourusername"
-                name = "Your Name"
-                url = "https://github.com/yourusername"
+                name.set("Your Name")
+                url.set("https://github.com/yourusername")
             }
         }
 

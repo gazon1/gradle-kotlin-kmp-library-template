@@ -2,24 +2,33 @@ import groovy.json.JsonSlurper
 import java.io.File
 import java.util.zip.ZipFile
 
-internal const val VERIFICATION_GROUP = "com.example.library"
-internal const val VERIFICATION_VERSION = "0.0.0-verification"
 internal const val VERIFICATION_WORK_DIR = "tmp/verifyPublishedLibrary"
+
+/** The version of the staged verification publication. */
+internal const val VERIFICATION_VERSION = "0.0.0-verification"
 
 internal fun verificationProfileName(android: Boolean): String =
     if (android) "android-jvm" else "jvm"
 
+/**
+ * Verifies the published Maven artifacts of a producer module.
+ *
+ * The coordinates are the ones the producer publishes, so the verification does not depend on the
+ * coordinates of the template's sample library.
+ */
 internal fun verifyPublishedArtifacts(
     repository: File,
     module: String,
+    group: String,
+    version: String,
     android: Boolean,
 ) {
-    val groupPath = VERIFICATION_GROUP.replace('.', '/')
-    val moduleDirectory = repository.resolve("$groupPath/$module/$VERIFICATION_VERSION")
-    verifyPom(moduleDirectory, module)
+    val groupPath = group.replace('.', '/')
+    val moduleDirectory = repository.resolve("$groupPath/$module/$version")
+    verifyPom(moduleDirectory, module, group, version)
     val variants =
         moduleDirectory
-            .resolve("$module-$VERIFICATION_VERSION.module")
+            .resolve("$module-$version.module")
             .readJson()
             .objects("variants")
     val metadataVariant = variants.single { it.usage() == "kotlin-metadata" }
@@ -47,14 +56,14 @@ internal fun verifyPublishedArtifacts(
         }
     for ((platform, extension) in platforms) {
         val target = "$module-$platform"
-        val directory = repository.resolve("$groupPath/$target/$VERIFICATION_VERSION")
-        verifyPom(directory, target)
+        val directory = repository.resolve("$groupPath/$target/$version")
+        verifyPom(directory, target, group, version)
         val publishedVariants =
             directory
-                .resolve("$target-$VERIFICATION_VERSION.module")
+                .resolve("$target-$version.module")
                 .readJson()
                 .objects("variants")
-        val archive = "$target-$VERIFICATION_VERSION.$extension"
+        val archive = "$target-$version.$extension"
         for (usage in listOf("java-api", "java-runtime")) {
             check(
                 variants.any { variant ->
@@ -85,13 +94,15 @@ internal fun verifyPublishedArtifacts(
 private fun verifyPom(
     directory: File,
     module: String,
+    group: String,
+    version: String,
 ) {
-    val file = directory.resolve("$module-$VERIFICATION_VERSION.pom")
+    val file = directory.resolve("$module-$version.pom")
     val pom = file.xmlRoot()
     val coordinates =
         listOf("groupId", "artifactId", "version")
             .map { pom.getElementsByTagName(it).item(0)?.textContent }
-    check(coordinates == listOf(VERIFICATION_GROUP, module, VERIFICATION_VERSION)) {
+    check(coordinates == listOf(group, module, version)) {
         "Unexpected Maven coordinates in $file: $coordinates"
     }
 }

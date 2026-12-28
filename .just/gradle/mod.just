@@ -39,7 +39,7 @@ android-sdk $purpose="build":
 [doc('Check the Android + JVM fixture and its published artifacts')]
 android-fixture:
     gradle --continue -PverifyAndroid verifyAndroidProfile
-    gradle --no-configuration-cache -PverifyAndroid -PverifyPublication verifyPublishedLibrary
+    gradle -PverifyAndroid -PverifyPublication verifyPublishedLibrary
 
 [doc('Run the Android runtime smoke test on Google ApkSim')]
 android-apksim:
@@ -181,7 +181,7 @@ api:
 
 [doc('Verify the staged publication in a separate Gradle build')]
 consumer:
-    gradle --no-configuration-cache -PverifyPublication verifyPublishedLibrary
+    gradle -PverifyPublication verifyPublishedLibrary
 
 [doc('Generate Dokka HTML documentation')]
 docs:

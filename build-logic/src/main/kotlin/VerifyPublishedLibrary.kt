@@ -13,13 +13,30 @@ import org.gradle.tooling.GradleConnector
 import java.io.File
 import javax.inject.Inject
 
-/** Runs the standalone consumer against the Maven repository produced by the publication tasks. */
+/**
+ * Runs the standalone consumer against the Maven repository produced by the publication tasks.
+ *
+ * The published coordinates and the Gradle and Java runtime are declared inputs, so an up-to-date
+ * result proves that the current runtime verified the published artifacts.
+ */
 internal abstract class VerifyPublishedLibrary : DefaultTask() {
     @get:Input
     abstract val android: Property<Boolean>
 
     @get:Input
     abstract val artifact: Property<String>
+
+    @get:Input
+    abstract val group: Property<String>
+
+    @get:Input
+    abstract val version: Property<String>
+
+    @get:Input
+    abstract val gradleVersion: Property<String>
+
+    @get:Input
+    abstract val javaVersion: Property<String>
 
     @get:InputDirectory
     abstract val repository: DirectoryProperty
@@ -42,12 +59,24 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
     @get:Inject
     protected abstract val files: FileSystemOperations
 
+    init {
+        notCompatibleWithConfigurationCache(
+            "Runs a nested consumer build through the Gradle Tooling API.",
+        )
+    }
+
     @TaskAction
     fun verify() {
         val includesAndroid = android.get()
         val stagedRepository = repository.get().asFile
         val module = artifact.get()
-        verifyPublishedArtifacts(stagedRepository, module, includesAndroid)
+        verifyPublishedArtifacts(
+            stagedRepository,
+            module,
+            group.get(),
+            version.get(),
+            includesAndroid,
+        )
 
         val fixture = stagedRepository.parentFile.resolve("consumer")
         files.copy {
@@ -64,17 +93,10 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
                 "--continue",
                 "--no-configuration-cache",
                 "-PverificationRepository=${stagedRepository.absolutePath}",
-                "-PlibraryVersion=$VERIFICATION_VERSION",
+                "-PlibraryGroup=${group.get()}",
+                "-PlibraryVersion=${version.get()}",
                 "-PlibraryArtifact=$module",
             )
-        val suite =
-            if (module ==
-                "android-library"
-            ) {
-                "PublishedAndroidProfileJvmTest"
-            } else {
-                "PublishedLibraryTest"
-            }
         if (includesAndroid) {
             arguments.add("-PverifyAndroid")
             tasks.addAll(
@@ -104,9 +126,13 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
                     .run()
             }
             build
-                .resolve(
-                    "test-results/test/TEST-com.example.consumer.$suite.xml",
-                ).verifyExecutedTests()
+                .resolve("test-results/test")
+                .listFiles { report ->
+                    report.name.startsWith("TEST-") &&
+                        report.name.endsWith(".xml")
+                }?.toList()
+                .orEmpty()
+                .verifyExecutedTests()
         } finally {
             connector.disconnect()
             files.sync {

@@ -9,46 +9,8 @@ import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.TaskAction
 import org.w3c.dom.Element
 import java.io.File
-import javax.xml.XMLConstants
-import javax.xml.parsers.DocumentBuilderFactory
 
-internal fun File.xmlRoot(): Element =
-    DocumentBuilderFactory
-        .newInstance()
-        .apply {
-            setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
-            setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
-            setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
-        }.newDocumentBuilder()
-        .parse(this)
-        .documentElement
-
-internal fun File.verifyExecutedTests() = listOf(this).verifyExecutedTests()
-
-internal fun Collection<File>.verifyExecutedTests() {
-    check(isNotEmpty()) { "Missing required JUnit XML test results." }
-    check(sumOf { it.executedTestCount().toLong() } > 0) {
-        "Expected executed, successful tests in ${joinToString()}"
-    }
-}
-
-private fun File.executedTestCount(): Int {
-    check(isFile) { "Missing required JUnit XML report: $this" }
-    check(length() > 0) { "Missing required JUnit XML test results. Empty report: $this" }
-    val suite = xmlRoot()
-    val tests = suite.getAttribute("tests").toIntOrNull()
-    val skipped = suite.getAttribute("skipped").toIntOrNull()
-    check(
-        suite.tagName == "testsuite" &&
-            tests != null && tests > 0 &&
-            skipped != null && skipped in 0..tests &&
-            suite.getAttribute("failures").toIntOrNull() == 0 &&
-            suite.getAttribute("errors").toIntOrNull() == 0,
-    ) { "Expected executed, successful tests in $this" }
-    return tests - skipped
-}
-
-/** Checks the configured library profile and reports produced by its build. */
+/** Checks the configured library profile and the reports produced by its build. */
 internal abstract class VerifyProfile : DefaultTask() {
     @get:Input
     abstract val expectedModel: MapProperty<String, String>
@@ -57,7 +19,10 @@ internal abstract class VerifyProfile : DefaultTask() {
     abstract val actualModel: MapProperty<String, String>
 
     @get:InputFiles
-    abstract val testResults: ConfigurableFileCollection
+    abstract val productionSources: ConfigurableFileCollection
+
+    @get:InputFiles
+    abstract val nonProductionSources: ConfigurableFileCollection
 
     @get:InputFile
     @get:Optional
@@ -73,21 +38,58 @@ internal abstract class VerifyProfile : DefaultTask() {
         expectedModel.get().forEach { (key, expected) ->
             check(actual[key] == expected) { "$key: expected $expected, got ${actual[key]}" }
         }
-        testResults.forEach { it.verifyExecutedTests() }
-
-        coverageXml.orNull?.asFile?.let { report ->
-            val classes = report.xmlRoot().getElementsByTagName("class")
-            val names =
-                (0 until classes.length).map { index ->
-                    (classes.item(index) as Element).getAttribute("name")
-                }
-            check("com/example/library/Calculator" in names) {
-                "The production coverage report is missing Calculator."
-            }
-            check(names.none { it.startsWith("com/example/library/examples/") }) {
-                "The production coverage report contains example classes."
-            }
-            check(coverageHtml.get().asFile.length() > 0) { "The HTML coverage report is empty." }
+        val report = coverageXml.orNull?.asFile
+        if (report != null) {
+            verifyProductionCoverage(
+                report,
+                productionSources.files.toList(),
+                nonProductionSources.files.toList(),
+            )
+            val html = coverageHtml.orNull?.asFile
+            check(html != null && html.length() > 0) { "The HTML coverage report is empty." }
         }
     }
 }
+
+/**
+ * Requires the production coverage report to cover the production sources and to exclude the
+ * sources of every other module.
+ *
+ * The production identity is derived from the sources of the modules, so renaming the sample
+ * package or classes does not change the contract.
+ */
+internal fun verifyProductionCoverage(
+    report: File,
+    productionSources: List<File>,
+    nonProductionSources: List<File>,
+) {
+    val classes = report.xmlRoot().getElementsByTagName("class")
+    val names =
+        (0 until classes.length).map { index ->
+            (classes.item(index) as Element).getAttribute("name")
+        }
+    val productionPackages = productionSources.packages()
+    val nonProductionPackages = nonProductionSources.packages()
+    check(productionPackages.isNotEmpty()) {
+        "The production sources declare no packages."
+    }
+    val nonProductionClasses =
+        names.filter { name -> nonProductionPackages.any { name.startsWith("$it/") } }
+    check(nonProductionClasses.isEmpty()) {
+        "The production coverage report contains classes of a non-production module: " +
+            nonProductionClasses.joinToString()
+    }
+    val productionClasses =
+        names.filter { name ->
+            productionPackages.any { name.startsWith("$it/") } &&
+                nonProductionPackages.none { name.startsWith("$it/") }
+        }
+    check(productionClasses.isNotEmpty()) {
+        "The production coverage report contains no production classes."
+    }
+}
+
+private fun List<File>.packages(): Set<String> =
+    flatMap { it.declaredPackages() }
+        .map { it.replace('.', '/') }
+        .toSet()

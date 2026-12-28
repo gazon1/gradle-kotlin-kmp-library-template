@@ -8,6 +8,7 @@ import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.testing.Test
 import org.gradle.build.event.BuildEventsListenerRegistry
 import org.gradle.kotlin.dsl.named
 import org.gradle.kotlin.dsl.register
@@ -20,43 +21,47 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+
+private const val COMPLETION_TIMEOUT_SECONDS = 10L
 
 internal fun KotlinJvmCompilerOptions.applyLibraryJvmDefaults() {
     jvmTarget.convention(JvmTarget.JVM_17)
     jvmDefault.convention(JvmDefaultMode.ENABLE)
 }
 
+/**
+ * Registers the fail-closed report contract of a required test task.
+ *
+ * The contract is verified by a dedicated task that depends on the test task. The completion of
+ * the test task is observed through build events instead of a task graph callback, so the
+ * verification stays compatible with the Gradle configuration cache.
+ */
 internal fun Project.requireLibraryTest(testTask: String) {
     val verificationName = "verify${testTask.replaceFirstChar(Char::uppercaseChar)}Results"
-    val projectPrefix = path.removeSuffix(":")
-    val testTaskPath = "$projectPrefix:$testTask"
-    val verificationPath = "$projectPrefix:$verificationName"
-    val testEventPath = "${buildTreePath.removeSuffix(":")}:$testTask"
+    val testTaskPath = "${buildTreePath.removeSuffix(":")}:$testTask"
+    tasks.named<Test>(testTask).configure {
+        failOnNoDiscoveredTests.convention(true)
+    }
     val verification =
         tasks.register<VerifyTestResults>(verificationName) {
             group = "verification"
             description = "Requires successful execution and JUnit XML results from $testTask."
             dependsOn(testTask)
-            requiredTaskPath.set(testEventPath)
+            requiredTaskPath.set(testTaskPath)
             results.from(
                 layout.buildDirectory.dir("test-results/$testTask").map { directory ->
                     directory.asFileTree.matching { include("TEST-*.xml") }
                 },
             )
         }
-    gradle.taskGraph.whenReady {
-        if (hasTask(verificationPath)) {
-            val scheduled = hasTask(testTaskPath)
-            verification.configure { testScheduled.set(scheduled) }
-        }
-    }
     tasks.named("check") {
         dependsOn(verification)
     }
 }
 
-/** Verifies a required test task's outcome and XML reports. */
+/** Requires a required test task to have run successfully and produced executed tests. */
 internal abstract class VerifyTestResults
     @Inject
     constructor(
@@ -64,9 +69,6 @@ internal abstract class VerifyTestResults
     ) : DefaultTask() {
         @get:Input
         abstract val requiredTaskPath: Property<String>
-
-        @get:Input
-        abstract val testScheduled: Property<Boolean>
 
         @get:InputFiles
         abstract val results: ConfigurableFileCollection
@@ -88,8 +90,7 @@ internal abstract class VerifyTestResults
         @TaskAction
         fun verify() {
             val testPath = requiredTaskPath.get()
-            val successful = testScheduled.get() && outcomes.get().completedSuccessfully(testPath)
-            check(successful) {
+            check(outcomes.get().completedSuccessfully(testPath)) {
                 "Required test task $testPath did not complete successfully."
             }
             results.files.filter { it.isFile }.verifyExecutedTests()
@@ -104,13 +105,24 @@ internal abstract class RequiredTestOutcomes :
 
     override fun onFinish(event: FinishEvent) {
         if (event is TaskFinishEvent) {
-            outcome(event.descriptor.taskPath).complete(event.result is TaskSuccessResult)
+            outcomes
+                .computeIfAbsent(event.descriptor.taskPath) { CompletableFuture() }
+                .complete(event.result is TaskSuccessResult)
         }
     }
 
-    // The gate depends on this task. The event can arrive after the gate starts.
-    fun completedSuccessfully(taskPath: String): Boolean = outcome(taskPath).join()
-
-    private fun outcome(taskPath: String): CompletableFuture<Boolean> =
-        outcomes.computeIfAbsent(taskPath) { CompletableFuture() }
+    /**
+     * Reports whether the task completed successfully in the current build.
+     *
+     * A task that is excluded from the build never completes, so the lookup waits for the
+     * completion event and reports a failure when the event does not arrive.
+     */
+    fun completedSuccessfully(taskPath: String): Boolean {
+        val outcome = outcomes.computeIfAbsent(taskPath) { CompletableFuture() }
+        return try {
+            outcome.get(COMPLETION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        } catch (e: Exception) {
+            false
+        }
+    }
 }
