@@ -13,7 +13,7 @@ local renderer = new YamlRenderer {
 }
 
 function workflow(source: Module): FileOutput = new {
-  text = "# Generated from .github/pkl. DO NOT EDIT.\n" +
+  text = "# Generated from config/workflows. DO NOT EDIT.\n" +
     renderer.renderDocument(source.toDynamic())
 }
 

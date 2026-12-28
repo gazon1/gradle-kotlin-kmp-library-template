@@ -24,8 +24,9 @@ the pinned `uv` needed to restore yamllint's dependency lock.
 
 ## Choose a library profile
 
-Apply exactly one profile plugin in your library module. Set `gradle/library-profile.txt` to
-the matching profile so that Pkl and the verification tasks select the same checks. The
+Apply exactly one profile plugin in your library module. Select the matching profile with
+`just config jvm` or `just config android-jvm`; the command validates and generates
+`gradle/library-profile.txt` for Gradle settings and verification tasks. The
 [profile ADR](docs/decisions/0001-library-profiles.md) lists the supported contracts.
 
 ### JVM-only
@@ -46,7 +47,7 @@ The original `kotlin-convention` ID also selects this profile.
 
 ### Android + JVM
 
-Set `gradle/library-profile.txt` to `android-jvm`. Settings then enable the Google repository.
+Run `just config android-jvm`. Settings then enable the Google repository.
 Point `ANDROID_HOME` to your Android SDK directory and run `just android-sdk`.
 
 ```bash
@@ -184,6 +185,11 @@ the catalog owns Gradle dependencies, and `package-lock.json` pins Node's depend
 
 Publication is opt-in. See the [release runbook](docs/releasing.md) for Maven Central and JitPack
 configuration, verification, and recovery.
+
+The [configuration architecture guide](docs/configuration.md) explains the shared Pkl workspace,
+typed library settings, native configuration owners, and downstream customization commands.
+Start with the [template customization guide](docs/customizing-template.md) when creating a new
+library from this repository.
 
 ## Project structure
 

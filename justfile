@@ -3,6 +3,33 @@ mod tests '.just/tests'
 mod pkl-workflows '.just/pkl-workflows'
 mod release '.just/release'
 
+[doc('Generate the selected library profile from typed Pkl configuration')]
+config profile='jvm':
+    pkl eval --env-var "LIBRARY_PROFILE={{profile}}" config/tools/ProfileOutput.pkl --output-path gradle/library-profile.txt
+
+[doc('Check typed configuration defaults, overrides, and workflow generation')]
+config-check:
+    #!/bin/sh
+    set -eu
+    generated=$(mktemp)
+    repeated=$(mktemp)
+    trap 'rm -f "$generated" "$repeated"' EXIT
+    pkl eval config/tools/ProfileOutput.pkl --output-path "$generated"
+    diff -u gradle/library-profile.txt "$generated"
+    pkl eval config/tools/ProfileOutput.pkl --output-path "$repeated"
+    diff -u "$generated" "$repeated"
+    test "$(UNDECLARED_LIBRARY_PROFILE=android-jvm pkl eval config/tools/ProfileOutput.pkl)" = jvm
+    test "$(pkl eval --env-var LIBRARY_PROFILE=android-jvm config/tools/ProfileOutput.pkl)" = android-jvm
+    if pkl eval --env-var LIBRARY_PROFILE=invalid config/tools/ProfileOutput.pkl >/dev/null 2>&1; then
+        echo 'Invalid library profile unexpectedly evaluated' >&2
+        exit 1
+    fi
+    if pkl eval config/fixtures/InvalidLibraryProfile.pkl >/dev/null 2>&1; then
+        echo 'Invalid library fixture unexpectedly evaluated' >&2
+        exit 1
+    fi
+    just workflows-check
+
 [doc('List commands and modules')]
 default:
     @"{{ just_executable() }}" --list --list-submodules

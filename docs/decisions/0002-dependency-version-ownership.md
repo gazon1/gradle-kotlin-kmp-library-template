@@ -41,7 +41,7 @@ dependency graph brings in the JUnit BOM on the test runtime classpath.
 | Android SDK and Build Tools | Root version catalog |
 | Project version | `gradle.properties` |
 | Version of an artifact staged for consumer verification | Publication verification build |
-| GitHub Actions releases and digests | `.github/pkl/actions.lock.yml` |
+| GitHub Actions releases and digests | `config/workflows/actions.lock.yml` |
 
 ## Updates and verification
 

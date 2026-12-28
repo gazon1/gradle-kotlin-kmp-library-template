@@ -1,0 +1,11 @@
+module com.example.template.config.Environment
+
+/// The template's supported library target profiles.
+typealias LibraryProfile = "jvm" | "android-jvm"
+
+/// Inputs that may be supplied explicitly to repository configuration.
+/// Values are passed as explicitly declared Pkl inputs; modules do not read undeclared values.
+class Inputs {
+  local profileInput = read?("env:LIBRARY_PROFILE") ?? ""
+  libraryProfile: LibraryProfile = if (profileInput.isEmpty) "jvm" else profileInput as LibraryProfile
+}
