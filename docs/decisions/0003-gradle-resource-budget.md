@@ -13,6 +13,19 @@ the worker cap. The compiler execution strategy, heap sizes, and final slot/work
 open until the measurements below pass on a suitable reference host. Do not treat the current
 values as a measured budget.
 
+## Current inventory
+
+The repository currently pins Gradle 9.8.1, Kotlin 2.5.0, and AGP 9.4.1. The local mise JDK used
+for the verification below is Temurin 21.0.13. `gradle.properties` sets the Gradle daemon heap to
+2 GiB, the Kotlin daemon heap to 4 GiB, and enables parallel project execution. No explicit
+`org.gradle.workers.max`, Kotlin compiler execution strategy, test fork count, or daemon idle
+timeout is configured. Gradle's default is one fork per `Test` task; parallel project execution
+can still run more than one test task at once. These are configuration facts, not measured
+recommendations.
+
+The verification host reports 16 processors and 62 GiB physical RAM. These host values are
+recorded for context only and must not become repository defaults.
+
 ## Reproducible measurement
 
 Record the date, exact Gradle/Kotlin/AGP/JDK versions, CPU count, physical and available RAM, and
@@ -45,9 +58,14 @@ sustained memory or I/O pressure as the reference run.
 ## Verification status
 
 No resource values are marked measured yet. A JVM build and a second Configuration Cache build
-have passed, but that does not establish a safe per-build budget. The two-worktree cold-start check
-also passed; daemon-stop isolation and simultaneous Configuration Cache execution still need
-dedicated verification. On the local host used for the current work, swap was effectively full
-and memory/I/O pressure was sustained, so it was not a suitable reference host for benchmarking.
-Do not add a worker cap, heap size, compiler strategy or daemon timeout until the measurements
-above complete on a suitable host.
+have passed, but that does not establish a safe per-build budget. Two fresh worktrees both built
+through mise and stored Configuration Cache entries. Their Gradle daemon status showed distinct
+PIDs; stopping worktree A stopped its daemon while worktree B's daemon remained alive, and B then
+reused its Configuration Cache and stopped cleanly. This proves daemon isolation, but the two
+worktree builds themselves were sequential; simultaneous Configuration Cache execution still
+needs dedicated verification.
+
+At the latest host snapshot, 10 GiB of 62 GiB RAM was available, swap use was 8 GiB, and I/O
+pressure remained sustained. This was not a suitable reference state for measuring worker or
+memory budgets. Do not add a worker cap, heap size, compiler strategy or daemon timeout until the
+measurements above complete on a suitable host.
