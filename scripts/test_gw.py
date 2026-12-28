@@ -12,7 +12,8 @@ MISE = shutil.which("mise")
 class GradleLauncherTest(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
-        self.root = Path(self.temporary.name)
+        self.root = Path(self.temporary.name) / "repo with spaces"
+        self.root.mkdir()
         (self.root / "scripts").mkdir()
         shutil.copy2(Path(__file__).resolve().parents[1] / "gw", self.root / "gw")
         (self.root / "scripts/setup_gradle_home.py").write_text("pass\n", encoding="utf-8")
@@ -25,12 +26,16 @@ class GradleLauncherTest(unittest.TestCase):
         bindir = self.root / "bin"
         bindir.mkdir()
         heavy = bindir / "heavy"
-        heavy.write_text("#!/bin/sh\nshift\nexec \"$@\"\n", encoding="utf-8")
+        heavy.write_text(
+            "#!/bin/sh\ntouch \"$GW_HEAVY_LOG\"\nshift\nexec \"$@\"\n",
+            encoding="utf-8",
+        )
         heavy.chmod(0o700)
         self.environment = {
             **os.environ,
             "PATH": f"{bindir}:{os.environ['PATH']}",
             "GW_TEST_LOG": str(self.log),
+            "GW_HEAVY_LOG": str(self.root / "heavy-invoked"),
             "GRADLE_USER_HOME": str(self.root / "user-home"),
             "CI": "true",
         }
@@ -49,6 +54,7 @@ class GradleLauncherTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 23)
         self.assertEqual(self.log.read_text(encoding="utf-8").splitlines(), ["build", "--scan"])
+        self.assertFalse(Path(self.environment["GW_HEAVY_LOG"]).exists())
 
     def test_local_run_uses_heavy_and_preserves_gradle_arguments(self):
         result = self.run_gw("test", "--info", ci=False)
@@ -58,6 +64,18 @@ class GradleLauncherTest(unittest.TestCase):
             self.log.read_text(encoding="utf-8").splitlines(),
             ["test", "--info"],
         )
+        self.assertTrue(Path(self.environment["GW_HEAVY_LOG"]).is_file())
+
+    def test_explicit_gradle_user_home_is_not_modified_by_gw(self):
+        explicit_home = Path(self.environment["GRADLE_USER_HOME"])
+        explicit_home.mkdir()
+        sentinel = explicit_home / "caller-data"
+        sentinel.write_text("keep", encoding="utf-8")
+
+        result = self.run_gw("help", ci=True)
+
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(list(explicit_home.iterdir()), [sentinel])
 
     @unittest.skipUnless(MISE, "mise is required for command-wrapper integration")
     def test_mise_entry_points_preserve_wrapper_arguments_and_exit_code(self):

@@ -2,10 +2,10 @@
 
 ## Current policy
 
-Local `./gw` invocations use at most two Gradle workers and request a 10-minute daemon idle
-timeout. Heavy owns the machine-wide slot pool. Set `HEAVY_SLOTS=2` in the machine owner's
-environment for the two-build target; do not set a repository-local slot count. CI bypasses both
-local wrapper limits and Heavy so each runner keeps its independent budget.
+Heavy owns machine-wide admission control for local `gw` invocations. The repository does not set
+a worker cap or daemon idle timeout: those values require the measurements in this decision.
+`HEAVY_SLOTS` is a machine-owner setting, not a repository setting. CI bypasses Heavy and keeps
+its independent runner budget.
 
 The project still has a 2 GiB Gradle heap, a 4 GiB Kotlin daemon heap, and parallel project
 execution in `gradle.properties`. These values predate this measurement and are not validated by
@@ -20,10 +20,10 @@ the start/end values from `/proc/pressure/{cpu,memory,io}`. Use a clean checkout
 same command for every comparison:
 
 ```bash
-GW_MAX_WORKERS=1 ./gw --info -PciProfileLanes verifyJvmProfile verifyRegressions
-GW_MAX_WORKERS=2 ./gw --info -PciProfileLanes verifyJvmProfile verifyRegressions
-GW_MAX_WORKERS=1 ./gw -PverifyAndroid verifyAndroidProfile
-GW_MAX_WORKERS=2 ./gw -PverifyAndroid verifyAndroidProfile
+gradle --max-workers=1 --info -PciProfileLanes verifyJvmProfile verifyRegressions
+gradle --max-workers=2 --info -PciProfileLanes verifyJvmProfile verifyRegressions
+gradle --max-workers=1 --info -PverifyAndroid verifyAndroidProfile
+gradle --max-workers=2 --info -PverifyAndroid verifyAndroidProfile
 ```
 
 For every command, prefix it with `/usr/bin/time -v` to capture elapsed time and the command
@@ -44,7 +44,10 @@ sustained memory or I/O pressure as the reference run.
 
 ## Verification status
 
-No resource values are marked measured yet. The first wrapper tests verify the configured local
-worker and timeout arguments, but they do not prove peak memory or daemon expiry. Real daemon
-isolation and concurrent Configuration Cache checks also require the two-worktree integration run
-from issue #29.
+No resource values are marked measured yet. A JVM build and a second Configuration Cache build
+have passed, but that does not establish a safe per-build budget. The two-worktree cold-start check
+also passed; daemon-stop isolation and simultaneous Configuration Cache execution still need
+dedicated verification. On the local host used for the current work, swap was effectively full
+and memory/I/O pressure was sustained, so it was not a suitable reference host for benchmarking.
+Do not add a worker cap, heap size, compiler strategy or daemon timeout until the measurements
+above complete on a suitable host.

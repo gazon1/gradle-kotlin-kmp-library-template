@@ -65,12 +65,50 @@ class GradleHomeSetupTest(unittest.TestCase):
         foreign.mkdir()
         (private / "wrapper").mkdir(parents=True)
         (private / "wrapper/dists").symlink_to(foreign, target_is_directory=True)
+        dangling = private / "caches/jars-9"
+        dangling.parent.mkdir(parents=True, exist_ok=True)
+        dangling.symlink_to(self.root / "missing-cache")
 
         prepare(self.repo, private, self.shared)
 
         self.assertTrue((private / "caches/modules-2").is_dir())
         self.assertFalse((private / "caches/modules-2").is_symlink())
         self.assertEqual((private / "wrapper/dists").readlink(), foreign)
+        self.assertTrue(dangling.is_symlink())
+        self.assertFalse(dangling.exists())
+
+    def test_paths_with_spaces_are_supported(self):
+        repo = self.root / "repository with spaces"
+        (repo / "gradle/wrapper").mkdir(parents=True)
+        (repo / "gradle/wrapper/gradle-wrapper.properties").write_text(
+            "distributionUrl=https\\://services.gradle.org/distributions/gradle-9.8.1-bin.zip\n",
+            encoding="utf-8",
+        )
+        private = self.root / "worktree home/.gradle-user-home"
+        shared = self.root / "shared gradle home"
+
+        prepare(repo, private, shared)
+
+        self.assertEqual((private / "wrapper/dists").resolve(), (shared / "wrapper/dists").resolve())
+
+    def test_concurrent_worktree_initialization_is_serialized_and_complete(self):
+        setup_script = Path(__file__).with_name("setup_gradle_home.py")
+        first = self.root / "first/.gradle-user-home"
+        second = self.root / "second/.gradle-user-home"
+        shared = self.root / "cold shared home"
+        commands = (
+            [sys.executable, str(setup_script), "--repo", str(self.repo), "--private", str(first), "--shared", str(shared)],
+            [sys.executable, str(setup_script), "--repo", str(self.repo), "--private", str(second), "--shared", str(shared)],
+        )
+
+        processes = [subprocess.Popen(command) for command in commands]
+        results = [process.wait(timeout=15) for process in processes]
+
+        self.assertEqual(results, [0, 0])
+        for private in (first, second):
+            for relative in ("wrapper/dists", "caches/modules-2", "jdks"):
+                self.assertTrue((private / relative).is_symlink(), relative)
+                self.assertEqual((private / relative).resolve(), (shared / relative).resolve(), relative)
 
     def test_explicit_gradle_user_home_is_not_changed(self):
         private = self.root / "user-home"
