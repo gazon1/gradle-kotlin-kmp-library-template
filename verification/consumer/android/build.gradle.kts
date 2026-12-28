@@ -4,8 +4,9 @@ plugins {
     alias(libs.plugins.kotlin.jvm) apply false
 }
 
-val groupId = providers.gradleProperty("libraryGroup").orElse("com.example.library").get()
-val module = providers.gradleProperty("libraryArtifact").orElse("android-library").get()
+val verifyAndroid = providers.gradleProperty("verifyAndroid").isPresent
+val groupId = providers.gradleProperty("libraryGroup").get()
+val module = providers.gradleProperty("libraryArtifact").get()
 val libraryVersion = providers.gradleProperty("libraryVersion").get()
 
 android {
@@ -25,7 +26,7 @@ android {
 
 androidComponents {
     onVariants { variant ->
-        val sourceSet = if (module == "android-library") "androidProfile" else "publishedLibrary"
+        val sourceSet = if (verifyAndroid) "androidProfile" else "publishedLibrary"
         checkNotNull(variant.sources.java).addStaticSourceDirectory("src/$sourceSet/java")
     }
 }

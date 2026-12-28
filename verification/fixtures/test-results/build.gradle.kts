@@ -11,6 +11,8 @@ kotlin {
 
 tasks.named<Test>("jvmTest") {
     enabled = !providers.gradleProperty("skipFixtureTests").isPresent
+    // A producer that hides failures must still fail the required report verification.
+    ignoreFailures = providers.gradleProperty("ignoreFixtureFailures").isPresent
     val onlySkipped = providers.gradleProperty("onlySkippedFixtureTest").isPresent
     val xmlMode = providers.gradleProperty("fixtureXml").orNull
     filter {
@@ -42,6 +44,10 @@ tasks.named<Test>("jvmTest") {
                     <testcase name="skipped" classname="fixture.FailingTest"><skipped/></testcase>
                 </testsuite>
                 """.trimIndent()
+            }
+
+            "malformed" -> {
+                """<testsuite name="fixture.FailingTest" tests="1" skipped="0"""
             }
 
             "mixedFailure", "mixedError" -> {

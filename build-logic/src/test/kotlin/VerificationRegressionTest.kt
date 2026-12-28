@@ -173,6 +173,29 @@ class VerificationRegressionTest {
     }
 
     @Test
+    fun `check rejects failures hidden by ignoreFailures`() {
+        // The producer hides the failure from its test task, so only the report verification
+        // can reject the run.
+        val result =
+            runner("test-results", "check", "-PignoreFixtureFailures", "--continue").buildAndFail()
+
+        result.task(":jvmTest")?.outcome shouldBe TaskOutcome.SUCCESS
+        result.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain "Expected executed, successful tests in"
+    }
+
+    @Test
+    fun `check rejects a malformed report`() {
+        val result =
+            runner("test-results", "check", "-PpassFixtureTests", "-PfixtureXml=malformed")
+                .buildAndFail()
+
+        result.task(":jvmTest")?.outcome shouldBe TaskOutcome.SUCCESS
+        result.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain "Malformed JUnit XML report:"
+    }
+
+    @Test
     fun `check fails for a test that ran and wrote a failure report`() {
         val result = runner("test-results", "check").buildAndFail()
 
@@ -187,6 +210,26 @@ class VerificationRegressionTest {
             .item(0)
             .shouldNotBeNull()
             .textContent shouldContain "Deliberate fixture failure"
+    }
+
+    @Test
+    fun `publication verification accepts renamed packages and custom coordinates`() {
+        val result =
+            runner(
+                "published-library",
+                "-PverifyPublication",
+                "publishAllPublicationsToVerificationRepository",
+            ).build()
+
+        result.task(":renamed-library:publishAllPublicationsToVerificationRepository")?.outcome shouldBe
+            TaskOutcome.SUCCESS
+        verifyPublishedArtifacts(
+            workspace.resolve("build/tmp/verifyPublishedLibrary/jvm/maven").toFile(),
+            "renamed-library",
+            "org.example.renamed",
+            VERIFICATION_VERSION,
+            false,
+        )
     }
 
     @Test

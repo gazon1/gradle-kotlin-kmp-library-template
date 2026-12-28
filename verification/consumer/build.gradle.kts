@@ -3,13 +3,10 @@ import org.gradle.api.artifacts.component.ModuleComponentSelector
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.gradle.api.artifacts.result.UnresolvedDependencyResult
 
-val android = providers.gradleProperty("verifyAndroid").isPresent
-val publishedGroup = providers.gradleProperty("libraryGroup").orElse("com.example.library").get()
-val publishedModule =
-    providers
-        .gradleProperty("libraryArtifact")
-        .orElse(if (android) "android-library" else "lib")
-        .get()
+// The published coordinates are required: the consumer verifies the artifacts of the producer
+// build and must not fall back to the coordinates of the template's sample library.
+val publishedGroup = providers.gradleProperty("libraryGroup").get()
+val publishedModule = providers.gradleProperty("libraryArtifact").get()
 val publishedVersion = providers.gradleProperty("libraryVersion").get()
 
 fun Project.verifyGraph(
