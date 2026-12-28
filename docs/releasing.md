@@ -2,6 +2,31 @@
 
 Semantic-release owns the version, `v${version}` tag, and generated notes. Maven publication uses that version instead of the development snapshot in `gradle.properties`. Use [Conventional Commits](https://www.conventionalcommits.org/) for commits and PR titles. Use the PR title as the squash commit subject. `feat` increments the minor version, `fix` and `perf` increment the patch, and `!` in the subject or a `BREAKING CHANGE:` footer increments the major. Docs, tests, build, maintenance, and revert commits without a breaking change do not trigger a release. GitHub Releases is the changelog.
 
+## Tooling and local commands
+
+| File | Purpose |
+| --- | --- |
+| [`mise.toml`](../mise.toml) | Tool versions. `mise.lock` records the supported tool downloads. |
+| [`package.json`](../package.json) | Node release tools and the `commitlint` rules for commits and PR titles. `package-lock.json` locks the dependency tree. |
+| [`release.config.mjs`](../release.config.mjs) | Release rules and plugin selection for preview, JitPack-only, and Maven Central runs. |
+| [`renovate.json5`](../renovate.json5) | Dependency update rules used by Renovate on the default branch. |
+
+Install [mise](https://mise.jdx.dev/getting-started.html) and run the commands from the repository root.
+
+```sh
+mise trust
+mise install --locked
+mise exec -- just release-policy
+mise exec -- just release-dry-run
+```
+
+CI and local commands share the recipes in [`.just/release/mod.just`](../.just/release/mod.just).
+`npm test` and `npm run release:dry-run` also call those recipes and require Just on `PATH`.
+[`scripts/release.mjs`](../scripts/release.mjs) selects the publisher.
+[`scripts/central-publication-client.mjs`](../scripts/central-publication-client.mjs) handles Portal
+and Gradle operations. [The consumer helper](../scripts/verify-consumer.mjs) is shared by Maven
+Central and JitPack verification.
+
 ## Configure your repository
 
 Set the Actions variable `RELEASE_ENABLED=true` once **CI gate** is required on `main` and the GitHub Actions release token can create version tags and GitHub Releases. Attach the last already-published `vX.Y.Z` baseline tag to its original commit when migrating an existing library. A new library starts at `v1.0.0` on its first release-worthy history. Preview the decision before turning on publication.

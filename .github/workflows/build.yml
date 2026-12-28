@@ -202,7 +202,7 @@ jobs:
       with:
         version: 2026.11.0
     - run: just release-policy
-    - run: node scripts/lint-commits.mjs
+    - run: just release::lint-commits
   ci-gate:
     name: CI gate
     runs-on: ubuntu-24.04

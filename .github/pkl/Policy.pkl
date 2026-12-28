@@ -160,9 +160,7 @@ function lanes(selectedProfile: "jvm"|"android-jvm"): Mapping<String, Job> = new
       fullCheckout
       mise
       new { run = "just release-policy" }
-      new {
-        run = "node scripts/lint-commits.mjs"
-      }
+      new { run = "just release::lint-commits" }
     }
   }
 }

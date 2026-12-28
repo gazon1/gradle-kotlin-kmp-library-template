@@ -51,7 +51,7 @@ jobs:
         dependency-graph: disabled
     - id: release
       name: Release the verified commit
-      run: node scripts/release.mjs
+      run: just release::publish
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         PUBLISH_MAVEN_CENTRAL: 'true'
@@ -82,7 +82,7 @@ jobs:
     - run: just release::install
     - id: release
       name: Release the verified commit
-      run: node scripts/release.mjs
+      run: just release::publish
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         PUBLISH_MAVEN_CENTRAL: 'false'

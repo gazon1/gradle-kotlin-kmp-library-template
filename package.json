@@ -6,8 +6,14 @@
     "node": ">=26.13"
   },
   "scripts": {
-    "test": "node --test --test-isolation=none scripts/*.test.mjs",
-    "release:dry-run": "node scripts/release-dry-run.mjs"
+    "test": "just release::test",
+    "release:dry-run": "just release::preview"
+  },
+  "commitlint": {
+    "extends": ["@commitlint/config-conventional"],
+    "rules": {
+      "header-max-length": [0]
+    }
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

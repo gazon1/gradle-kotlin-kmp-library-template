@@ -357,7 +357,7 @@ test('lint-commits validates GitHub PR and push histories', async (t) => {
     return sha();
   };
   try {
-    copyFileSync(new URL('../commitlint.config.mjs', import.meta.url), join(directory, 'commitlint.config.mjs'));
+    copyFileSync(new URL('../package.json', import.meta.url), join(directory, 'package.json'));
     symlinkSync(new URL('../node_modules/', import.meta.url), join(directory, 'node_modules'), 'dir');
     git('init', '-q', '--initial-branch=main');
     git('config', 'user.name', 'Commit Lint');
