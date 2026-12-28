@@ -1,0 +1,43 @@
+module Build
+
+import "Policy.pkl"
+
+name = "CI"
+on = new Mapping {
+  ["push"] = new Dynamic { branches { "main" } }
+  ["pull_request"] = new Mapping {}
+  ["merge_group"] = new Mapping {}
+}
+
+permissions = new Mapping {}
+
+local required = Policy.lanes(Policy.profile)
+jobs = new Mapping {
+  ...required
+  ["ci-gate"] = Policy.gate(required)
+  ["release"] = new Dynamic {
+    name = "Semantic release"
+    `if` = Policy.releaseCondition
+    needs { "ci-gate" }
+    uses = "./.github/workflows/semantic-release.yml"
+    permissions {
+      contents = "write"
+    }
+  }
+  ["dependency-submission"] = new Policy.Job {
+    name = "Submit dependency graph"
+    `if` = "${{ " + Policy.trustedPush + " }}"
+    permissions { ["contents"] = "write" }
+    steps {
+      Policy.checkout
+      Policy.mise
+      when (Policy.profile == "android-jvm") { Policy.androidSdk }
+      new {
+        uses = "gradle/actions/dependency-submission"
+        with {
+          `cache-provider` = "basic"
+        }
+      }
+    }
+  }
+}

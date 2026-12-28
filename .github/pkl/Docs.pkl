@@ -1,0 +1,43 @@
+module Docs
+
+import "Policy.pkl"
+
+name = "Publish Documentation"
+on = new Mapping {
+  ["push"] = new Dynamic { branches { "main" } }
+  ["workflow_dispatch"] = new Mapping {}
+}
+permissions = new Mapping {}
+jobs = new Mapping {
+  ["build-docs"] = (Policy.gradleLane("Build documentation", "docs", Policy.profile)) {
+    `if` = "${{ github.ref == 'refs/heads/main' }}"
+    steps {
+      new {
+        uses = "actions/upload-pages-artifact"
+        with { path = "docs/public/apidocs" }
+      }
+    }
+  }
+  ["deploy"] = new Policy.Job {
+    name = "Deploy to Pages"
+    needs { "build-docs" }
+    permissions {
+      ["pages"] = "write"
+      ["id-token"] = "write"
+    }
+    environment = new Dynamic {
+      name = "github-pages"
+      url = "${{ steps.deployment.outputs.page_url }}"
+    }
+    concurrency = new Dynamic {
+      group = "github-pages"
+      `cancel-in-progress` = false
+    }
+    steps {
+      new {
+        id = "deployment"
+        uses = "actions/deploy-pages"
+      }
+    }
+  }
+}

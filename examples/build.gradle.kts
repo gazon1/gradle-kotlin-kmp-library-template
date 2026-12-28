@@ -1,10 +1,9 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
     application
+    id("jvm-example-tests")
     id("detekt-convention")
     id("dokka-convention")
-    id("spotless-convention")
-    alias(libs.plugins.kover)
 }
 
 kotlin {
@@ -30,10 +29,6 @@ dependencies {
     testImplementation(libs.mockk)
     testImplementation(libs.assertj.core)
     testRuntimeOnly(libs.bytebuddy)
-}
-
-tasks.withType<Test>().configureEach {
-    useJUnitPlatform()
 }
 
 tasks.withType<JavaExec>().configureEach {

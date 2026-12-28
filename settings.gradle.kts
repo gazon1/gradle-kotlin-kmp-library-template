@@ -2,12 +2,22 @@ pluginManagement {
     repositories {
         gradlePluginPortal()
         mavenCentral()
+        if (providers.gradleProperty("verifyAndroid").isPresent ||
+            file("gradle/library-profile.txt").readText().trim() == "android-jvm"
+        ) {
+            google()
+        }
     }
 }
 
 dependencyResolutionManagement {
     repositories {
         mavenCentral()
+        if (providers.gradleProperty("verifyAndroid").isPresent ||
+            file("gradle/library-profile.txt").readText().trim() == "android-jvm"
+        ) {
+            google()
+        }
     }
 }
 
@@ -20,3 +30,8 @@ include(
     ":lib",
     ":examples",
 )
+
+if (providers.gradleProperty("verifyAndroid").isPresent) {
+    include(":android-library")
+    project(":android-library").projectDir = file("verification/android-library")
+}

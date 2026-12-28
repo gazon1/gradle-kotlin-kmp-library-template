@@ -2,7 +2,6 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     id("detekt-convention")
     id("dokka-convention")
-    id("spotless-convention")
 }
 
 dependencies {

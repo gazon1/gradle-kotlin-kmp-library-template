@@ -1,53 +1,51 @@
+# Generated from .github/pkl. DO NOT EDIT.
 name: Publish Documentation
-
-on:
-  release:
-    types:
-      - created
+'on':
   push:
-    branches: [ main ]
-    paths-ignore:
-      - AGENTS.md
-  workflow_dispatch:
-
-env:
-  JVM_VERSION: 25
-  JVM_DISTRIBUTION: temurin
-
+    branches:
+    - main
+  workflow_dispatch: {}
+permissions: {}
 jobs:
-  deploy:
+  build-docs:
+    name: Build documentation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    if: ${{ github.ref == 'refs/heads/main' }}
     permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        persist-credentials: false
+    - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      with:
+        version: 2026.11.0
+    - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      with:
+        cache-provider: basic
+        add-job-summary-as-pr-comment: never
+        dependency-graph: disabled
+    - run: env -u ANDROID_HOME -u ANDROID_SDK_ROOT just docs
+    - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+      with:
+        path: docs/public/apidocs
+  deploy:
+    name: Deploy to Pages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
       pages: write
       id-token: write
-
+    needs:
+    - build-docs
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-
-    runs-on: ubuntu-latest
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      - name: Set up JDK ${{ env.JVM_VERSION }}
-        uses: actions/setup-java@v5
-        with:
-          java-version: ${{ env.JVM_VERSION }}
-          distribution: ${{ env.JVM_DISTRIBUTION }}
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-provider: basic
-
-      - name: Generate Dokka Site
-        run: ./gradlew clean :docs:dokkaGeneratePublicationHtml
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: docs/public/apidocs
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
+    - id: deployment
+      uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
