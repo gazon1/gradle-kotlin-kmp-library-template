@@ -9,18 +9,36 @@ Template for creating Kotlin Multiplatform libraries with testing, code quality,
 
 ## Quick start
 
-Install [mise](https://mise.jdx.dev/getting-started.html) and trust this checkout. Mise supplies
-the JDK 21 Gradle runtime, the JDK 17 toolchain, and the pinned CLI tools.
+Install [mise](https://mise.jdx.dev/getting-started.html), review and trust this checkout, then
+install the pinned tools. This includes the `heavy` machine-wide build semaphore.
 
 ```bash
 mise trust
+mise install --locked
 mise exec -- just setup
 mise exec -- just build test
 ```
 
 Run the commands below in a mise-activated shell, or prefix them with `mise exec --`.
-On a fresh machine, `mise install --locked` uses the recorded tool downloads and installs
-the pinned `uv` needed to restore yamllint's dependency lock.
+From a secondary worktree, repeat review/trust and locked installation there before using `just`.
+`just agent-check` checks prerequisites without installing or changing anything. Locked
+installation also installs the pinned `uv` used by yamllint.
+
+All local Gradle tasks run through `./gw`. It gives each worktree a private Gradle daemon
+registry and Configuration Cache keystore while reusing Gradle distributions, dependency caches,
+and installed toolchains from `~/.gradle` (or `GRADLE_SHARED_USER_HOME`). The POSIX launcher
+requires `python3` for its standard-library-only home setup. Heavy gates local
+builds through its machine-wide default pool. Set `HEAVY_SLOTS=2` in the machine owner's shell
+environment to use a two-build budget across repositories; leave the pool and its state in
+Heavy's default machine-wide location. A waiting build reports its owners; `heavy --status`
+shows current occupancy. The local worker cap is two; set `GW_MAX_WORKERS` only when measuring or
+when an explicitly reviewed local budget requires another positive integer.
+
+Set `GRADLE_USER_HOME` explicitly to bypass private-home setup when custom `gradle.properties` or
+`init.d` settings are needed. User-level `~/.gradle/gradle.properties` and `init.d` files are not
+copied into worktrees. `./gw` still uses Heavy locally with an explicit home. CI uses its own
+Gradle home and resource budget and skips Heavy's local queue. IDE Gradle Sync and direct
+`./gradlew` invocations can bypass this policy; use `./gw` for supported local builds.
 
 ## Choose a library profile
 
@@ -39,7 +57,7 @@ plugins {
 ```
 
 Put portable code and tests in `commonMain` and `commonTest`. Use `jvmMain` and
-`jvmTest` for JVM-specific code and tests. `./gradlew :lib:check` runs `jvmTest`
+`jvmTest` for JVM-specific code and tests. `./gw :lib:check` runs `jvmTest`
 on JUnit Platform and requires JUnit XML results.
 
 The original `kotlin-convention` ID also selects this profile.
@@ -141,28 +159,28 @@ Local builds and tests require no publishing credentials.
 ## API, coverage, and published-artifact checks
 
 - Root `check` enforces the [dependency version policy](docs/decisions/0002-dependency-version-ownership.md).
-  Run `./gradlew verifyDependencyVersionPolicy` to check the policy on its own.
+  Run `./gw verifyDependencyVersionPolicy` to check the policy on its own.
 - `check` compares the public ABI to the checked-in `api/*.api` dumps using the
-  Kotlin Gradle Plugin. For an intentional change, run `./gradlew :lib:updateKotlinAbi`
-  or `./gradlew -PverifyAndroid :android-library:updateKotlinAbi`, then review and
+  Kotlin Gradle Plugin. For an intentional change, run `./gw :lib:updateKotlinAbi`
+  or `./gw -PverifyAndroid :android-library:updateKotlinAbi`, then review and
   include the dump diff with the source change. Both profile dumps cover every
   published platform in the module and have no custom exclusions.
 - The root Kover aggregate measures only `:lib`. The production-only baseline
   before the migration was **82.61% line coverage** (19 of 23 lines). The existing
   **30%** verification floor remains required by `check` and the JVM CI job.
   CI retains the XML and HTML reports. Generate both locally with
-  `./gradlew :koverXmlReport :koverHtmlReport`.
-- Run `./gradlew verifyJvmProfile` or `./gradlew -PverifyAndroid verifyAndroidProfile`
+  `./gw :koverXmlReport :koverHtmlReport`.
+- Run `./gw verifyJvmProfile` or `./gw -PverifyAndroid verifyAndroidProfile`
   to build a profile and verify its test reports. The JVM check also verifies the
   production coverage reports.
-- Run `just consumer` or `./gradlew -PverifyPublication verifyPublishedLibrary` to stage
+- Run `just consumer` or `./gw -PverifyPublication verifyPublishedLibrary` to stage
   the selected library profile and build an independent consumer. With the JVM-only sample,
   add `-PverifyAndroid` to stage the Android + JVM fixture, run its JVM smoke test,
   and compile an Android consumer against its AAR. Both consumer
   builds verify KMP metadata, variant selection, and compile and runtime dependencies.
   Gradle removes the staging repository and consumer workspace after the run.
   Consumer test reports are retained in `build/consumer-reports/`.
-- Run `./gradlew verifyRegressions` to execute the TestKit fixtures for required
+- Run `./gw verifyRegressions` to execute the TestKit fixtures for required
   reports, failing tests, ABI, compiler arguments, and the production coverage boundary.
 - Make **CI gate** a required status check for `main`. It requires the Android + JVM fixture
   lane for either library profile. With `android-jvm`, it also requires the Android build

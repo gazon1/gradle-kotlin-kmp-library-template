@@ -43,12 +43,17 @@ The documentation is published on ... .
 
 Use the `justfile` to run common Gradle and CI tasks.
 
-Run `mise exec -- just setup` after installing and trusting the project with [mise](https://mise.jdx.dev/getting-started.html).
+Review and trust the project with [mise](https://mise.jdx.dev/getting-started.html), then run
+`mise install --locked` followed by `mise exec -- just setup`. In a secondary worktree, repeat
+the trust and locked install steps there. Run `just agent-check` to inspect prerequisites without
+installing tools.
 See [the local command table](README.md#local-commands-and-ci) for the same checks CI runs.
 
-Run `mise exec -- ./gradlew :lib:check` to verify only the library. Run
+Run `mise exec -- ./gw :lib:check` to verify only the library. Run
 `mise exec -- just format` for ktlint formatting and `mise exec -- just detekt` for semantic analysis.
 Use Conventional Commit messages and PR titles so semantic-release can calculate versions and notes.
 
-You can import this project into IDEA, but you have to delegate build actions
-to Gradle (in Preferences -> Build, Execution, Deployment -> Build Tools -> Gradle -> Build and run).
+Use `./gw` or a `just` recipe for local Gradle builds. IDE Gradle Sync can bypass Heavy and the
+worktree-private Gradle home; delegate IDE build actions to Gradle (Preferences -> Build,
+Execution, Deployment -> Build Tools -> Gradle -> Build and run) and configure the IDE to use
+`gw` when supported.

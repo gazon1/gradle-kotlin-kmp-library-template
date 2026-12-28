@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+gradle_user_home=${GRADLE_USER_HOME:-"$repo_root/.gradle-user-home"}
+
+if [[ -z "${GRADLE_USER_HOME:-}" ]]; then
+    unset GRADLE_USER_HOME
+    python3 "$repo_root/scripts/setup_gradle_home.py"
+    export GRADLE_USER_HOME="$gradle_user_home"
+fi
+
+if [[ -n "${CI:-}" ]]; then
+    exec "$repo_root/gradlew" "$@"
+fi
+
+if ! command -v heavy >/dev/null 2>&1; then
+    echo 'heavy is required for local Gradle builds. Run mise trust, then mise install --locked.' >&2
+    exit 127
+fi
+
+max_workers=${GW_MAX_WORKERS:-2}
+if [[ ! "$max_workers" =~ ^[1-9][0-9]*$ ]]; then
+    echo 'GW_MAX_WORKERS must be a positive integer.' >&2
+    exit 2
+fi
+
+exec heavy -- "$repo_root/gradlew" "$@" --max-workers="$max_workers" \
+    -Dorg.gradle.daemon.idletimeout=600000

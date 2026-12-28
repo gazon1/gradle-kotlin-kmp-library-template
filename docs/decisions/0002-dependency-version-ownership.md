@@ -53,7 +53,7 @@ digests. Each manager operates on the corresponding source.
 [Gradle Wrapper manager](https://docs.renovatebot.com/modules/manager/gradle-wrapper/),
 [GitHub Actions manager](https://docs.renovatebot.com/modules/manager/github-actions/)
 
-Run `./gradlew verifyDependencyVersionPolicy` to check the catalog location and
+Run `./gw verifyDependencyVersionPolicy` to check the catalog location and
 build-logic import, inline versions in common Gradle declaration forms, and
 version-named properties. Root `check` runs this task in CI. The task reads
 build scripts and configuration files locally without resolving dependencies.

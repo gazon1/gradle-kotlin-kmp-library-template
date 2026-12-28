@@ -35,7 +35,7 @@ if [[ -n "${APKSIM_EXPECTED_VERSION:-}" ]] &&
 fi
 
 echo "Building the Android instrumentation APK"
-time ./gradlew -PverifyAndroid -PverifyAndroidRuntime :android-library:assembleAndroidDeviceTest
+time ./gw -PverifyAndroid -PverifyAndroidRuntime :android-library:assembleAndroidDeviceTest
 
 port=${APKSIM_PORT:-5587}
 export APKSIM_SERIAL="127.0.0.1:$port"
@@ -91,4 +91,4 @@ done
 } | tee -a "$reports/adb.log"
 
 echo "Executing Android instrumentation on $APKSIM_SERIAL"
-time ./gradlew -PverifyAndroid -PverifyAndroidRuntime :android-library:testOnApkSim
+time ./gw -PverifyAndroid -PverifyAndroidRuntime :android-library:testOnApkSim

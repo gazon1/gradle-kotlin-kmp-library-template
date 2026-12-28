@@ -16,7 +16,7 @@ export const gradle = (...args) => {
     ORG_GRADLE_PROJECT_signingInMemoryKey, ORG_GRADLE_PROJECT_signingInMemoryKeyPassword,
     ORG_GRADLE_PROJECT_signingInMemoryKeyId,
   } : cleanEnv;
-  const result = spawnSync('./gradlew', args, { stdio: 'inherit', env });
+  const result = spawnSync('./gw', args, { stdio: 'inherit', env });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`Gradle failed: ${args.join(' ')}`);
 };

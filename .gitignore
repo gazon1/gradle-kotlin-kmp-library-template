@@ -178,6 +178,9 @@ $RECYCLE.BIN/
 ### Gradle template
 .kotlin/
 .gradle
+/.gradle-user-home/
+__pycache__/
+*.py[cod]
 **/build/
 !src/**/build/
 

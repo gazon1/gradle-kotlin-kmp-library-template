@@ -42,6 +42,29 @@ url = "https://dl.google.com/android/cli/1.1.17205650/darwin_arm64/android"
 checksum = "sha256:a50c0cb4398b5272eec60bee2986a8d432e3d6bdef4865f96b1580b39976ed45"
 url = "https://dl.google.com/android/cli/1.1.17205650/darwin_x86_64/android"
 
+[[tools."github:mokevnin/heavy"]]
+version = "0.1.2"
+backend = "github:mokevnin/heavy"
+specifiers = ["0.1.2"]
+
+[tools."github:mokevnin/heavy"."platforms.linux-x64"]
+checksum = "sha256:93929e20003a47b77a9c3bdd29a57cbeff85a90af536db8fbd8a1ae63e5cc0ca"
+checksum_source = "mise-versions"
+url = "https://github.com/mokevnin/heavy/releases/download/v0.1.2/heavy-x86_64-unknown-linux-gnu.tar.xz"
+url_api = "https://api.github.com/repos/mokevnin/heavy/releases/assets/679429457"
+
+[tools."github:mokevnin/heavy"."platforms.macos-arm64"]
+checksum = "sha256:c528c72e49252b5eb8ea76362e0b932710332b16a2d02621fcf9da746f7d35e7"
+checksum_source = "mise-versions"
+url = "https://github.com/mokevnin/heavy/releases/download/v0.1.2/heavy-aarch64-apple-darwin.tar.xz"
+url_api = "https://api.github.com/repos/mokevnin/heavy/releases/assets/679429428"
+
+[tools."github:mokevnin/heavy"."platforms.macos-x64"]
+checksum = "sha256:ac619d4e0bcde49d1110761b5217491e2f4f46b873e3516936e348b7e90beb0d"
+checksum_source = "mise-versions"
+url = "https://github.com/mokevnin/heavy/releases/download/v0.1.2/heavy-x86_64-apple-darwin.tar.xz"
+url_api = "https://api.github.com/repos/mokevnin/heavy/releases/assets/679429461"
+
 [[tools.java]]
 version = "temurin-21.0.13+9.0.LTS"
 backend = "core:java"
