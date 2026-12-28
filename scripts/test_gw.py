@@ -75,12 +75,12 @@ class GradleWrapperPolicyTest(unittest.TestCase):
             REPO / "justfile",
             REPO / "CONTRIBUTING.md",
             REPO / "docs/decisions/0002-dependency-version-ownership.md",
-            REPO / "verification/run-apksim.sh",
             REPO / "scripts/verify-consumer.mjs",
         ]
         bypasses = [str(path.relative_to(REPO)) for path in audited if "./gradlew" in path.read_text()]
 
         self.assertEqual(bypasses, [])
+        self.assertFalse((REPO / "verification/run-apksim.sh").exists())
 
 
 if __name__ == "__main__":
