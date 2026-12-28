@@ -29,10 +29,10 @@ The `gw` launcher gives each worktree a private Gradle daemon
 registry and Configuration Cache keystore while reusing Gradle distributions, dependency caches,
 and installed toolchains from `~/.gradle` (or `GRADLE_SHARED_USER_HOME`). The POSIX launcher
 requires `python3` for its standard-library-only home setup. Heavy gates local
-builds through its machine-wide default pool. Set `HEAVY_SLOTS` in the machine owner's shell
-environment if the default slot count needs to be tuned; leave the pool and its state in Heavy's
-default machine-wide location. A waiting build reports its owners; `heavy --status` shows current
-occupancy.
+builds through its machine-wide default pool. Heavy's initial two-command target can be selected
+with `HEAVY_SLOTS=2` in the machine owner's shell; this setting is not stored in the repository.
+Leave the pool and its state in Heavy's default machine-wide location. A waiting build reports its
+owners; `heavy --status` shows current occupancy.
 
 Set `GRADLE_USER_HOME` explicitly to bypass private-home setup when custom `gradle.properties` or
 `init.d` settings are needed. User-level `~/.gradle/gradle.properties` and `init.d` files are not

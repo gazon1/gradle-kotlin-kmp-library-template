@@ -16,7 +16,7 @@
 - Run `just agent-check` as a read-only prerequisite check. It does not install tools. For a new worktree, review and trust `mise.toml` if needed, run `mise install`, then discover commands with `just`.
 - `GRADLE_USER_HOME` is an explicit override and is left untouched by `./gw`; set it when custom Gradle properties or `init.d` scripts are required. Otherwise mutable Gradle state stays in ignored `.gradle-user-home/`. `GRADLE_SHARED_USER_HOME` can select the shared cache source.
 - IDE Gradle Sync and a manually invoked bare `./gradlew` can bypass this policy. Use the `gw` script as the IDE Gradle distribution/launcher where the IDE permits it; the repository cannot intercept arbitrary Gradle processes.
-- Heavy uses one machine-wide default pool and skips local queueing in CI. `HEAVY_SLOTS` is a machine-owner setting; do not set a per-repository pool or `--slots` value.
+- Heavy uses one machine-wide default pool and skips local queueing in CI. `HEAVY_SLOTS=2` is the initial machine-owner target from issue #30; configure it in the machine environment, never in this repository. Do not set a per-repository pool or `--slots` value.
 
 ### Code Style
 

@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -18,8 +19,9 @@ class GradleLauncherTest(unittest.TestCase):
         shutil.copy2(Path(__file__).resolve().parents[1] / "gw", self.root / "gw")
         (self.root / "scripts/setup_gradle_home.py").write_text("pass\n", encoding="utf-8")
         self.log = self.root / "arguments"
+        self.cwd_log = self.root / "gradle-cwd"
         (self.root / "gradlew").write_text(
-            "#!/bin/sh\nprintf '%s\\n' \"$@\" >\"$GW_TEST_LOG\"\nexit \"${GW_TEST_EXIT:-0}\"\n",
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" >\"$GW_TEST_LOG\"\npwd >\"$GW_TEST_CWD_LOG\"\nexit \"${GW_TEST_EXIT:-0}\"\n",
             encoding="utf-8",
         )
         (self.root / "gradlew").chmod(0o700)
@@ -35,6 +37,7 @@ class GradleLauncherTest(unittest.TestCase):
             **os.environ,
             "PATH": f"{bindir}:{os.environ['PATH']}",
             "GW_TEST_LOG": str(self.log),
+            "GW_TEST_CWD_LOG": str(self.cwd_log),
             "GW_HEAVY_LOG": str(self.root / "heavy-invoked"),
             "GRADLE_USER_HOME": str(self.root / "user-home"),
             "CI": "true",
@@ -43,11 +46,11 @@ class GradleLauncherTest(unittest.TestCase):
     def tearDown(self):
         self.temporary.cleanup()
 
-    def run_gw(self, *args, ci=True, exit_code="0"):
+    def run_gw(self, *args, ci=True, exit_code="0", cwd=None):
         environment = {**self.environment, "GW_TEST_EXIT": exit_code}
         if not ci:
             environment.pop("CI", None)
-        return subprocess.run([str(self.root / "gw"), *args], env=environment, check=False)
+        return subprocess.run([str(self.root / "gw"), *args], cwd=cwd, env=environment, check=False)
 
     def test_ci_passes_arguments_and_child_exit_code_without_heavy(self):
         result = self.run_gw("build", "--scan", ci=True, exit_code="23")
@@ -76,6 +79,27 @@ class GradleLauncherTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0)
         self.assertEqual(list(explicit_home.iterdir()), [sentinel])
+
+    def test_invocation_from_another_directory_keeps_that_gradle_working_directory(self):
+        caller = self.root / "caller directory"
+        caller.mkdir()
+
+        result = self.run_gw("help", ci=True, cwd=caller)
+
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(self.cwd_log.read_text(encoding="utf-8").strip(), str(caller))
+
+    def test_just_gradle_recipes_do_not_bypass_the_mise_wrapper(self):
+        repository = Path(__file__).resolve().parents[1]
+        recipe_files = [repository / "justfile", *repository.glob(".just/**/*.just")]
+        bypasses = [
+            f"{path.relative_to(repository)}:{number}: {line.strip()}"
+            for path in recipe_files
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1)
+            if re.match(r"\s+(?:time\s+)?(?:env\s+[^\n]*\s)?\./(?:gw|gradlew)(?:\s|$)", line)
+        ]
+
+        self.assertEqual(bypasses, [])
 
     @unittest.skipUnless(MISE, "mise is required for command-wrapper integration")
     def test_mise_entry_points_preserve_wrapper_arguments_and_exit_code(self):
