@@ -37,6 +37,25 @@ The Kotlin language and API level defaults remain 2.3 independently of the compi
   [Gradle Java compatibility](https://docs.gradle.org/9.8.1/userguide/compatibility.html#java)
   [AGP 9.4 compatibility](https://developer.android.com/build/releases/agp-9-4-0-release-notes#compatibility)
 
+## ABI validation
+
+The profile conventions enable the Kotlin Gradle Plugin's built-in `abiValidation`. The API is
+experimental, so every reference to `ExperimentalAbiValidation` and `abiValidation` is isolated in
+`build-logic/src/main/kotlin/AbiValidation.kt`, and library build files never opt in themselves.
+Each profile keeps its own baseline per published target, so the JVM and the Android + JVM profile
+have independent API dumps. An incompatible public API change must fail the ABI check in both
+profiles.
+
+The first-party implementation is preferred over the standalone Kotlin Binary Compatibility
+Validator, whose maintainers state that it is in maintenance mode and that new functionality moves
+into the Kotlin Gradle Plugin.
+[KGP binary compatibility validation](https://kotlinlang.org/docs/gradle-binary-compatibility-validation.html)
+[Binary Compatibility Validator](https://github.com/Kotlin/binary-compatibility-validator)
+
+Kotlin plugin updates must run the full ABI regression path and require review of intentional
+dump-format or baseline changes. Re-evaluate this decision when the plugin marks the API stable or
+changes its compatibility contract.
+
 ## Convention boundaries
 
 - The profile plugins share Kotlin compiler, explicit API, test execution/reporting and
