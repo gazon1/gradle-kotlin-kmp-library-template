@@ -20,7 +20,7 @@ hidden fullCheckout = (checkout) {
 hidden mise = new Dynamic {
   uses = "jdx/mise-action"
   with {
-    version = "2026.11.0"
+    version = "2026.12.19"
   }
 }
 

@@ -6,6 +6,18 @@
 - Never commit or push changes to git automatically. It should be done manually.
 - Ensure new code follows existing code style and design patterns.
 
+## Local Gradle execution
+
+- Start coding agents from mise with `just agent` or `mise exec -- codex`; child processes inherit mise-managed PATH and environment.
+- Use the ordinary `gradle` command from mise for Gradle work. The mise command wrapper routes it through `gw`; do not invoke a system Gradle or `./gradlew` to bypass it. `./gradlew` is not intercepted by mise.
+- Do not change local Gradle isolation settings unless the task requires it. Do not add unmeasured performance settings such as heap sizes or compiler execution strategies.
+- Do not start multiple heavy builds in parallel from one agent. Heavy queues builds across worktrees and repositories. If a build is waiting, inspect it with `heavy --status`.
+- Do not bypass Heavy or use `./gradlew --stop` to reclaim another worktree's resources. A `./gw --stop` only addresses this worktree's private Gradle User Home.
+- Run `just agent-check` as a read-only prerequisite check. It does not install tools. For a new worktree, review and trust `mise.toml` if needed, run `mise install`, then discover commands with `just`.
+- `GRADLE_USER_HOME` is an explicit override and is left untouched by `./gw`; set it when custom Gradle properties or `init.d` scripts are required. Otherwise mutable Gradle state stays in ignored `.gradle-user-home/`. `GRADLE_SHARED_USER_HOME` can select the shared cache source.
+- IDE Gradle Sync and a manually invoked bare `./gradlew` can bypass this policy. Use the `gw` script as the IDE Gradle distribution/launcher where the IDE permits it; the repository cannot intercept arbitrary Gradle processes.
+- Heavy uses one machine-wide default pool and skips local queueing in CI. `HEAVY_SLOTS=2` is the initial machine-owner target from issue #30; configure it in the machine environment, never in this repository. Do not set a per-repository pool or `--slots` value.
+
 ### Code Style
 
 #### Kotlin

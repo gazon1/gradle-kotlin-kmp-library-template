@@ -3,7 +3,8 @@ set positional-arguments
 
 [doc('Run JVM and example tests and check production coverage')]
 jvm:
-    ./gradlew --no-configuration-cache -PciProfileLanes verifyJvmProfile verifyRegressions
+    python3 -m unittest scripts/test_setup_gradle_home.py scripts/test_gw.py
+    gradle --no-configuration-cache -PciProfileLanes verifyJvmProfile verifyRegressions
 
 [doc('Check Kotlin formatting with ktlint')]
 lint: _ktlint
@@ -19,8 +20,8 @@ _ktlint *options:
 
 [doc('Analyze Kotlin sources with Detekt')]
 detekt:
-    ./gradlew :lib:detekt :examples:detekt :docs:detekt
+    gradle :lib:detekt :examples:detekt :docs:detekt
 
 [doc('Verify production coverage and generate reports')]
 coverage:
-    ./gradlew koverVerify koverXmlReport koverHtmlReport
+    gradle koverVerify koverXmlReport koverHtmlReport

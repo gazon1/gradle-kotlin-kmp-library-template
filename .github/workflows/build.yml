@@ -20,7 +20,7 @@ jobs:
         persist-credentials: false
     - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
       with:
-        version: 2026.11.0
+        version: 2026.12.19
     - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       with:
         cache-provider: basic
@@ -50,7 +50,7 @@ jobs:
         persist-credentials: false
     - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
       with:
-        version: 2026.11.0
+        version: 2026.12.19
     - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       with:
         cache-provider: basic
@@ -69,7 +69,7 @@ jobs:
         persist-credentials: false
     - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
       with:
-        version: 2026.11.0
+        version: 2026.12.19
     - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       with:
         cache-provider: basic
@@ -114,7 +114,7 @@ jobs:
         persist-credentials: false
     - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
       with:
-        version: 2026.11.0
+        version: 2026.12.19
     - run: just lint
   detekt:
     name: Detekt
@@ -128,7 +128,7 @@ jobs:
         persist-credentials: false
     - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
       with:
-        version: 2026.11.0
+        version: 2026.12.19
     - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       with:
         cache-provider: basic
@@ -147,7 +147,7 @@ jobs:
         persist-credentials: false
     - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
       with:
-        version: 2026.11.0
+        version: 2026.12.19
     - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       with:
         cache-provider: basic
@@ -166,7 +166,7 @@ jobs:
         persist-credentials: false
     - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
       with:
-        version: 2026.11.0
+        version: 2026.12.19
     - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       with:
         cache-provider: basic
@@ -185,7 +185,7 @@ jobs:
         persist-credentials: false
     - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
       with:
-        version: 2026.11.0
+        version: 2026.12.19
     - run: just workflows-check
   release-policy:
     name: Release policy
@@ -200,7 +200,7 @@ jobs:
         fetch-depth: 0
     - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
       with:
-        version: 2026.11.0
+        version: 2026.12.19
     - run: just release-policy
     - run: just release::lint-commits
   ci-gate:
@@ -256,7 +256,7 @@ jobs:
         persist-credentials: false
     - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
       with:
-        version: 2026.11.0
+        version: 2026.12.19
     - uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       with:
         cache-provider: basic

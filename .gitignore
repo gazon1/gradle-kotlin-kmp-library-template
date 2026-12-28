@@ -178,6 +178,7 @@ $RECYCLE.BIN/
 ### Gradle template
 .kotlin/
 .gradle
+/.gradle-user-home/
 **/build/
 !src/**/build/
 
