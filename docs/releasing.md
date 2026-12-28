@@ -15,7 +15,7 @@ Install [mise](https://mise.jdx.dev/getting-started.html) and run the commands f
 
 ```sh
 mise trust
-mise install --locked
+mise install
 mise exec -- just release-policy
 mise exec -- just release-dry-run
 ```
