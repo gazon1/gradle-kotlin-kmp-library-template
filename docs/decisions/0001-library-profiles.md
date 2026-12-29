@@ -44,7 +44,8 @@ experimental, so every reference to `ExperimentalAbiValidation` and `abiValidati
 `build-logic/src/main/kotlin/AbiValidation.kt`, and library build files never opt in themselves.
 Each profile keeps its own baseline per published target, so the JVM and the Android + JVM profile
 have independent API dumps. An incompatible public API change must fail the ABI check in both
-profiles.
+profiles. The TestKit regressions prove that a removed public function fails the ABI check of the
+JVM profile and of the Android + JVM profile.
 
 The first-party implementation is preferred over the standalone Kotlin Binary Compatibility
 Validator, whose maintainers state that it is in maintenance mode and that new functionality moves

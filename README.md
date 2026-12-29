@@ -109,7 +109,9 @@ The Android and JVM tests both run `commonTest`. The Android compilation and
 
 Regenerate workflows with `just workflows` and run `just android api consumer`.
 With either library profile, run `just android-fixture` to check the Android + JVM fixture
-and compile independent consumers against its staged artifacts.
+and compile independent consumers against its staged artifacts. The command also runs the
+Android ABI regression, which proves that an incompatible public API change fails the
+Android profile.
 
 #### Android runtime smoke test
 
