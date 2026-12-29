@@ -101,19 +101,23 @@ if (providers.gradleProperty("verifyPublication").isPresent) {
         tasks.register<VerifyPublishedLibrary>("verifyPublishedLibrary") {
             group = "verification"
             description = "Verifies Maven artifacts and builds the standalone consumer fixture."
-            dependsOn(publish)
+            dependsOn(publish, "${producer.path}:consumerRuntimeFingerprint")
             android.set(includesAndroid)
             artifact.set(artifactId)
             group.set(coordinates.group)
             version.set(coordinates.version)
             repository.set(work.map { it.dir("maven") })
+            runtimeFingerprint.set(
+                producer.layout.buildDirectory.file("verification/runtime-fingerprint.txt"),
+            )
             consumerSources.set(layout.projectDirectory.dir("verification/consumer"))
             catalog.set(layout.projectDirectory.file("gradle/libs.versions.toml"))
             installation.set(gradle.gradleHomeDir)
             userHome.set(gradle.gradleUserHomeDir)
             reports.set(consumerReports)
             gradleVersion.set(gradle.gradleVersion)
-            javaVersion.set(System.getProperty("java.version"))
+            javaVersion.set(producer.declaredConsumerJavaVersion())
+            javaHome.fileProvider(producer.declaredConsumerJavaHome())
         }
     val cleanup =
         tasks.register<Delete>("cleanPublishedVerification") {

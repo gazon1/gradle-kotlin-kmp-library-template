@@ -10,7 +10,6 @@ import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.TaskAction
 import org.gradle.tooling.GradleConnector
-import java.io.File
 import javax.inject.Inject
 
 /**
@@ -38,6 +37,9 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
     @get:Input
     abstract val javaVersion: Property<String>
 
+    @get:InputFile
+    abstract val runtimeFingerprint: RegularFileProperty
+
     @get:InputDirectory
     abstract val repository: DirectoryProperty
 
@@ -52,6 +54,9 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
 
     @get:Internal
     abstract val userHome: DirectoryProperty
+
+    @get:Internal
+    abstract val javaHome: DirectoryProperty
 
     @get:OutputDirectory
     abstract val reports: DirectoryProperty
@@ -118,7 +123,7 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
             connector.connect().use { connection ->
                 connection
                     .newBuild()
-                    .setJavaHome(File(System.getProperty("java.home")))
+                    .setJavaHome(javaHome.get().asFile)
                     .forTasks(*tasks.toTypedArray())
                     .withArguments(arguments)
                     .setStandardOutput(System.out)

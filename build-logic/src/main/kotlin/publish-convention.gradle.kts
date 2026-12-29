@@ -82,6 +82,14 @@ extensions.create("publishedCoordinates", PublishedCoordinates::class.java).appl
     version.set(publicationVersion)
 }
 
+tasks.register<ConsumerRuntimeFingerprint>("consumerRuntimeFingerprint") {
+    group = "verification"
+    description = "Declares the Gradle and Java runtime of the published artifacts."
+    gradleVersion.set(project.gradle.gradleVersion)
+    javaVersion.set(declaredConsumerJavaVersion())
+    fingerprint.set(layout.buildDirectory.file("verification/runtime-fingerprint.txt"))
+}
+
 val publicationIdentity =
     JsonOutput.toJson(
         mapOf("group" to groupId, "artifact" to artifactId, "version" to publicationVersion),
