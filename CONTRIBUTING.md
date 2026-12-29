@@ -6,11 +6,11 @@ One can contribute to the project by reporting issues or submitting changes via 
 
 ## Reporting issues
 
-Please use [GitHub issues](https://github.com/kpavlov/gradle-kotlin-kmp-library-template/issues) for filing feature requests and bug reports.
+Please use [GitHub issues](https://github.com/gazon1/gradle-kotlin-kmp-library-template/issues) for filing feature requests and bug reports.
 
 ## Submitting changes
 
-Submit pull requests [here](https://github.com/kpavlov/gradle-kotlin-kmp-library-template/pulls).
+Submit pull requests [here](https://github.com/gazon1/gradle-kotlin-kmp-library-template/pulls).
 However, please keep in mind that maintainers will have to support the resulting code of the project,
 so do familiarize yourself with the following guidelines.
 
@@ -29,7 +29,7 @@ so do familiarize yourself with the following guidelines.
       * Follow the style of writing tests that is used in this project:
         name test functions as
         ```kotlin
-          fun `Should do something`() = runTest {...}
+          fun `should do something`() = runTest {...}
         ```                                          
       * Use [kotest assertions](https://kotest.io/docs/assertions/assertions.html)
 
@@ -37,7 +37,10 @@ so do familiarize yourself with the following guidelines.
 
 ## Documentation
 
-The documentation is published on ... . 
+The API documentation is published to GitHub Pages by the **Publish Documentation** workflow on
+every push to `main`. The guides in `docs/` are the source of truth for the template contract:
+the [bootstrap guide](docs/bootstrap.md), the [support matrix](docs/support-matrix.md), and the
+[maintenance contract](docs/maintenance.md).
 
 ## Building
 

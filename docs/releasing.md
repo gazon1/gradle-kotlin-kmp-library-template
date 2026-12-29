@@ -77,7 +77,7 @@ dependencyResolutionManagement {
 implementation("com.github.gazon1.gradle-kotlin-kmp-library-template:lib:vX.Y.Z")
 ```
 
-Substitute the owner and repository name of your library and use the tag with its leading `v`. Both profiles expose `lib` as the dependency. Gradle Module Metadata redirects JVM consumers to `lib-jvm` and, in the Android + JVM profile, Android consumers to the `lib-android` AAR. The examples, build logic, and consumer fixtures have no publication. See [JitPack's multi-module documentation](https://docs.jitpack.io/building/#multi-module-projects).
+Substitute the owner and repository name of your library and use the tag with its leading `v`. Both profiles expose `lib` as the dependency. Gradle Module Metadata redirects JVM consumers to `lib-jvm` and, in the Android + JVM profile, Android consumers to the `lib-android` AAR. The examples, build logic, and verification fixtures have no publication. See [JitPack's multi-module documentation](https://docs.jitpack.io/building/#multi-module-projects).
 
 JitPack infers a compatible JDK from the Gradle Wrapper. The install command works with JDK 17, while local and GitHub Actions checks continue to use the JDK pinned in `mise.toml`. The Android profile requires the platform and build tools pinned by `android-compile-sdk` and `android-build-tools`. JitPack provides `ANDROID_HOME`, and Gradle can install missing SDK packages when their licenses are accepted. JitPack supplies the group and exact tag version to the standard Wrapper build, which installs the `:lib` publications through `publishToMavenLocal`. See the [JitPack build environment](https://docs.jitpack.io/building/#build-environment).
 

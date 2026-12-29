@@ -41,7 +41,9 @@ val releaseCommit = providers.gradleProperty("releaseCommit")
 val verificationRepository = providers.gradleProperty("verificationRepository")
 val managedVerification = providers.gradleProperty("verifyPublication").isPresent
 val verificationFixture =
-    layout.projectDirectory.asFile == rootProject.file("verification/android-library")
+    layout.projectDirectory.asFile
+        .toPath()
+        .startsWith(rootProject.file("verification").toPath())
 if (managedVerification || verificationRepository.isPresent) {
     publishing.repositories.maven {
         name = "verification"
@@ -137,9 +139,9 @@ configure<MavenPublishBaseExtension> {
 
         developers {
             developer {
-                id = "yourusername"
-                name = "Your Name"
-                url = "https://github.com/yourusername"
+                id.set(providers.gradleProperty("pomDeveloperId"))
+                name.set(providers.gradleProperty("pomDeveloperName"))
+                url.set(providers.gradleProperty("pomUrl"))
             }
         }
 
