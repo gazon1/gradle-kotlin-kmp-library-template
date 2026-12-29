@@ -197,9 +197,9 @@ Local builds and tests require no publishing credentials.
 - Run `gradle verifyJvmFixtureProfile` to verify the JVM-only fixture library. The fixture
   applies the profile conventions to an independent module, so the JVM profile is proven to
   configure and build without the Android plugin or an Android SDK.
-- Run `just matrix` to verify the selected profile, both profile fixtures, the staged
-  publication, and the independent consumer in one run. Add `-PverifyAndroid` to include the
-  Android + JVM fixture.
+- Run `just matrix` to verify the selected profile, the JVM-only fixture, the staged
+  publication, and the independent consumer in one run. Add `-PverifyAndroid` to also verify
+  the independent Android + JVM fixture; that run needs the Android SDK.
 - Make **CI gate** a required status check for `main`. It requires the Android + JVM fixture
   lane for either library profile. With `android-jvm`, it also requires the Android build
   and host tests for `:lib`. Test report uploads are best-effort and the verification tasks
@@ -219,7 +219,7 @@ Run `just` to list every recipe. The recipes below are the same checks CI runs.
 | `just test` | JVM and example tests, coverage floor, build-logic regression suite | `tests` |
 | `just api` | Public ABI against `lib/api/` | `api` |
 | `just consumer` | Staged publication and an independent consumer build | `consumer` |
-| `just matrix` | The selected profile, both profile fixtures, and the published artifacts | `tests`, `consumer` |
+| `just matrix` | The selected profile, the JVM-only fixture, and the published artifacts | `tests`, `consumer` |
 | `just coverage` | Production coverage floor, XML and HTML reports | `tests` |
 | `just lint` | ktlint formatting | `ktlint` |
 | `just detekt` | Detekt analysis | `detekt` |

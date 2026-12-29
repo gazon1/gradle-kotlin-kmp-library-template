@@ -231,7 +231,7 @@ if (providers.gradleProperty("verifyPublication").isPresent) {
 tasks.register("verifyProfileMatrix") {
     group = "verification"
     description =
-        "Verifies the selected library profile, the profile fixtures, and the published artifacts."
+        "Verifies the selected library profile, the JVM-only fixture, and the published artifacts."
     dependsOn(verifyJvm, verifyJvmFixture)
     if (includesAndroid) {
         dependsOn(tasks.named("verifyAndroidProfile"))

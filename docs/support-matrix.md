@@ -64,16 +64,25 @@ gradle verifyRegressions
 
 ## Running the matrix
 
-`just matrix` verifies the selected profile, both profile fixtures, the staged publication, and
+`just matrix` verifies the selected profile, the JVM-only fixture, the staged publication, and
 the independent consumer:
 
 ```sh
 just matrix                 # The profile selected by gradle/library-profile.txt
-just matrix -PverifyAndroid # Both profile fixtures, including the Android + JVM one
+just matrix -PverifyAndroid # The same checks plus the independent Android + JVM fixture
 ```
 
-The Android fixture needs the Android SDK. Run `just android-sdk` first, or use the
-`android-fixture` CI lane.
+The ordinary matrix verifies the profile selected by `gradle/library-profile.txt`, the mandatory
+JVM-only fixture, and the staged publications with their independent consumers. In the JVM-only
+profile it needs no Android SDK.
+
+`-PverifyAndroid` adds the independent Android + JVM fixture (`verification/android-library`)
+to the matrix and stages that fixture instead of the selected library. It needs the Android SDK.
+Run `just android-sdk` first, or use the `android-fixture` CI lane.
+
+With the `android-jvm` profile the ordinary matrix also verifies the Android target and the host
+tests of the selected library, because `verifyAndroidProfile` then checks `:lib` rather than the
+independent Android fixture.
 
 ## Negative checks
 
@@ -83,6 +92,7 @@ The Android fixture needs the Android SDK. Run `just android-sdk` first, or use 
 | A required report is missing, empty, or fully skipped | The `test-results` fixture fails the report verification. |
 | An unapproved public API change | The `abi` fixture fails `checkKotlinAbi`. |
 | A published artifact or variant is missing | `PublishedArtifactsTest` fails the artifact verification. |
+| A consumer source file is removed between two runs | `ConsumerWorkspaceTest` fails when the removed file stays in the consumer workspace. |
 | A consumer acquires an optional convention | The `optional-conventions` fixture and the consumer dependency check fail. |
 | The generated workflows drift from their source | `scripts/check-workflow-drift.sh` fails the comparison. |
 | The action lock misses an entry or an unpinned SHA | The Pkl generation fails. |

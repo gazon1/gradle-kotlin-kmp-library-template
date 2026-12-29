@@ -152,7 +152,7 @@ survive the rename. Everything else in the sample is yours to delete.
 | `just api` | Compares the public ABI with `lib/api/`. |
 | `just coverage` | Verifies the production coverage floor and writes the XML and HTML reports. |
 | `just consumer` | Publishes to a local staging repository and builds an independent consumer against the artifacts. |
-| `just matrix` | Verifies the selected profile, both profile fixtures, and the published artifacts. |
+| `just matrix` | Verifies the selected profile, the JVM-only fixture, and the published artifacts. |
 | `just lint`, `just detekt` | Formatting and static analysis. |
 | `just workflows-check` | Regenerates the workflows from Pkl and fails on drift or an invalid action pin. |
 | `just android-fixture` | Android profile only: builds the Android fixture and its independent consumers. |

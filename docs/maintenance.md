@@ -45,7 +45,7 @@ Run these checks before opening a pull request that touches the build:
 just test           # JVM tests, coverage, and the build-logic regression suite
 just api            # public ABI against lib/api
 just consumer       # staged publication and the independent consumer
-just matrix         # the selected profile, both profile fixtures, and the published artifacts
+just matrix         # the selected profile, the JVM-only fixture, and the published artifacts
 just workflows-check
 ```
 

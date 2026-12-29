@@ -183,7 +183,7 @@ api:
 consumer:
     gradle --no-configuration-cache -PverifyPublication verifyPublishedLibrary verifyPublishedJvmFixture
 
-[doc('Verify the selected profile, both profile fixtures, and the published artifacts')]
+[doc('Verify the selected profile, the JVM-only fixture, and the published artifacts')]
 matrix $android="":
     gradle -PverifyPublication {{android}} verifyProfileMatrix
 
