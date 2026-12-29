@@ -4,6 +4,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.nio.file.Path
@@ -213,6 +214,42 @@ class VerificationRegressionTest {
     }
 
     @Test
+    fun `the configuration cache is stored and reused`() {
+        val build = runner("compiler-arguments", "compileKotlinJvm", "--configuration-cache")
+
+        val initial = build.build()
+        initial.output shouldContain "Configuration cache entry stored."
+
+        val repeated = build.build()
+        repeated.output shouldContain "Reusing configuration cache."
+    }
+
+    @Test
+    fun `a changed declared runtime invalidates the published consumer check`() {
+        val jdk17 = System.getenv("JDK_17")
+        assumeTrue(jdk17 != null && File(jdk17).isDirectory) { "JDK 17 is required." }
+        val task = ":renamed-library:consumerRuntimeFingerprint"
+        val fingerprint =
+            workspace
+                .resolve("renamed-library/build/verification/runtime-fingerprint.txt")
+                .toFile()
+        val build = runner("published-library", task)
+
+        val initial = build.build()
+        initial.task(task)?.outcome shouldBe TaskOutcome.SUCCESS
+        val declared = fingerprint.readText()
+        declared shouldContain "java=${System.getProperty("java.version")}"
+
+        val repeated = build.build()
+        repeated.task(task)?.outcome shouldBe TaskOutcome.UP_TO_DATE
+
+        val changed =
+            runner("published-library", task, "-P$CONSUMER_JAVA_VERSION_PROPERTY=17").build()
+        changed.task(task)?.outcome shouldBe TaskOutcome.SUCCESS
+        fingerprint.readText() shouldContain "java=17"
+    }
+
+    @Test
     fun `publication verification accepts renamed packages and custom coordinates`() {
         val result =
             runner(
@@ -221,7 +258,10 @@ class VerificationRegressionTest {
                 "publishAllPublicationsToVerificationRepository",
             ).build()
 
-        result.task(":renamed-library:publishAllPublicationsToVerificationRepository")?.outcome shouldBe
+        result
+            .task(
+                ":renamed-library:publishAllPublicationsToVerificationRepository",
+            )?.outcome shouldBe
             TaskOutcome.SUCCESS
         verifyPublishedArtifacts(
             workspace.resolve("build/tmp/verifyPublishedLibrary/jvm/maven").toFile(),
@@ -356,7 +396,7 @@ class VerificationRegressionTest {
     ): GradleRunner {
         val fixtures = File(System.getProperty("verification.fixtures"))
         val project = workspace.toFile()
-        fixtures.resolve(fixture).copyRecursively(project)
+        fixtures.resolve(fixture).copyRecursively(project, overwrite = true)
 
         return GradleRunner
             .create()
