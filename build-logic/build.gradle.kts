@@ -29,6 +29,9 @@ tasks.processTestResources {
     from(layout.projectDirectory.file("../gradle/libs.versions.toml")) {
         into("fixtures/dependency-version-policy/gradle")
     }
+    from(layout.projectDirectory.file("../gradle/libs.versions.toml")) {
+        into("fixtures/abi-android/gradle")
+    }
     from(layout.projectDirectory.file("settings.gradle.kts")) {
         into("fixtures/dependency-version-policy/build-logic")
     }
@@ -48,4 +51,5 @@ tasks.test {
     systemProperty("verification.fixtures", fixtures.absolutePath)
     systemProperty("verification.gradleInstallation", gradle.gradleHomeDir!!.absolutePath)
     systemProperty("verification.gradleUserHome", gradle.gradleUserHomeDir.absolutePath)
+    systemProperty("verification.buildLogic", projectDir.absolutePath)
 }

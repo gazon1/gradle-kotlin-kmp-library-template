@@ -40,6 +40,7 @@ android-sdk $purpose="build":
 android-fixture:
     gradle --continue -PverifyAndroid verifyAndroidProfile
     gradle -PverifyAndroid -PverifyPublication verifyPublishedLibrary
+    gradle -p build-logic test --tests "*Android profile*"
 
 [doc('Run the Android runtime smoke test on Google ApkSim')]
 android-apksim:

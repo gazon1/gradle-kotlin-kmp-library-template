@@ -1,4 +1,5 @@
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -281,6 +282,19 @@ class VerificationRegressionTest {
     }
 
     @Test
+    fun `ABI validation rejects a removed public function in the Android profile`() {
+        val androidHome = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+        assumeTrue(
+            androidHome != null && File(androidHome).isDirectory,
+        ) { "The Android SDK is required." }
+        val result = compositeRunner("abi-android", "checkKotlinAbi").buildAndFail()
+
+        withClue({ result.output }) {
+            result.task(":checkKotlinAbi")?.outcome shouldBe TaskOutcome.FAILED
+        }
+    }
+
+    @Test
     fun `compiler accepts opt-ins added before and after the convention`() {
         val result = runner("compiler-arguments", "compileKotlinJvm").build()
 
@@ -404,6 +418,39 @@ class VerificationRegressionTest {
             .withGradleInstallation(File(System.getProperty("verification.gradleInstallation")))
             .withTestKitDir(File(System.getProperty("verification.gradleUserHome")))
             .withPluginClasspath()
+            .withArguments(
+                *arguments,
+                "--no-build-cache",
+                "--no-watch-fs",
+                "--max-workers=2",
+                "-Porg.gradle.java.installations.fromEnv=JDK_17",
+                "-Dorg.gradle.java.home=${System.getProperty("java.home")}",
+            )
+    }
+
+    /**
+     * Runs a fixture that resolves its own plugins.
+     *
+     * The Android fixture applies the Android plugin, which brings its own Kotlin plugin. The
+     * fixture therefore includes the build logic as a composite build instead of using the
+     * injected plugin classpath, which would load the Kotlin plugin twice.
+     */
+    private fun compositeRunner(
+        fixture: String,
+        vararg arguments: String,
+    ): GradleRunner {
+        val fixtures = File(System.getProperty("verification.fixtures"))
+        val project = workspace.toFile()
+        fixtures.resolve(fixture).copyRecursively(project, overwrite = true)
+        project
+            .resolve("settings.gradle.kts")
+            .appendText("\nincludeBuild(\"${System.getProperty("verification.buildLogic")}\")\n")
+
+        return GradleRunner
+            .create()
+            .withProjectDir(project)
+            .withGradleInstallation(File(System.getProperty("verification.gradleInstallation")))
+            .withTestKitDir(File(System.getProperty("verification.gradleUserHome")))
             .withArguments(
                 *arguments,
                 "--no-build-cache",
