@@ -104,7 +104,7 @@ if (providers.gradleProperty("verifyPublication").isPresent) {
             dependsOn(publish, "${producer.path}:consumerRuntimeFingerprint")
             android.set(includesAndroid)
             artifact.set(artifactId)
-            group.set(coordinates.group)
+            mavenGroup.set(coordinates.group)
             version.set(coordinates.version)
             repository.set(work.map { it.dir("maven") })
             runtimeFingerprint.set(

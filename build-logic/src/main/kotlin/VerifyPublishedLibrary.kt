@@ -26,7 +26,7 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
     abstract val artifact: Property<String>
 
     @get:Input
-    abstract val group: Property<String>
+    abstract val mavenGroup: Property<String>
 
     @get:Input
     abstract val version: Property<String>
@@ -78,7 +78,7 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
         verifyPublishedArtifacts(
             stagedRepository,
             module,
-            group.get(),
+            mavenGroup.get(),
             version.get(),
             includesAndroid,
         )
@@ -98,7 +98,7 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
                 "--continue",
                 "--no-configuration-cache",
                 "-PverificationRepository=${stagedRepository.absolutePath}",
-                "-PlibraryGroup=${group.get()}",
+                "-PlibraryGroup=${mavenGroup.get()}",
                 "-PlibraryVersion=${version.get()}",
                 "-PlibraryArtifact=$module",
             )
