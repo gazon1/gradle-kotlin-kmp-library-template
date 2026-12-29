@@ -40,9 +40,14 @@ internal fun KotlinJvmCompilerOptions.applyLibraryJvmDefaults() {
  */
 internal fun Project.requireLibraryTest(testTask: String) {
     val verificationName = "verify${testTask.replaceFirstChar(Char::uppercaseChar)}Results"
-    val testTaskPath = "${buildTreePath.removeSuffix(":")}:$testTask"
-    tasks.named<Test>(testTask).configure {
-        failOnNoDiscoveredTests.convention(true)
+    val projectPrefix = path.removeSuffix(":")
+    val testTaskPath = "$projectPrefix:$testTask"
+    // The host test task of the Android profile is created after the convention is applied, so the
+    // contract is configured lazily instead of by an eager task lookup.
+    tasks.withType(Test::class.java).configureEach {
+        if (name == testTask) {
+            failOnNoDiscoveredTests.convention(true)
+        }
     }
     val verification =
         tasks.register<VerifyTestResults>(verificationName) {
