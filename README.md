@@ -190,6 +190,10 @@ Local builds and tests require no publishing credentials.
   add `-PverifyAndroid` to stage the Android + JVM fixture, run its JVM smoke test,
   and compile an Android consumer against its AAR. Both consumer
   builds verify KMP metadata, variant selection, and compile and runtime dependencies.
+  The consumer check declares the Gradle and Java runtime it used, so an up-to-date result proves
+  that the current runtime verified the artifacts. Declare another consumer JDK with
+  `-PconsumerJavaVersion=17`; the check resolves the matching Java toolchain and records the
+  runtime in the fingerprint of the published artifacts.
   Gradle removes the staging repository and consumer workspace after the run.
   Consumer test reports are retained in `build/consumer-reports/`.
 - Run `gradle verifyRegressions` to execute the TestKit fixtures for required

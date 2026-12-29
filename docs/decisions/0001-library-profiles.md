@@ -56,6 +56,17 @@ Kotlin plugin updates must run the full ABI regression path and require review o
 dump-format or baseline changes. Re-evaluate this decision when the plugin marks the API stable or
 changes its compatibility contract.
 
+## Consumer verification runtime
+
+The published-artifact consumer check runs an independent Gradle build through the Tooling API.
+The Gradle version and the Java runtime of that build are declared task inputs, so an up-to-date
+result proves that the current runtime verified the published artifacts. The runtime defaults to
+the runtime of the producer build. `-PconsumerJavaVersion` declares a different consumer JDK and
+resolves the matching Java toolchain, so the declared version always describes the installation
+the consumer build runs on. The producer writes the declared runtime to a fingerprint file that
+the consumer check consumes, so a changed runtime invalidates the up-to-date result. The
+machine-specific installation and user-home paths stay out of the relocatable task inputs.
+
 ## Convention boundaries
 
 - The profile plugins share Kotlin compiler, explicit API, test execution/reporting and
