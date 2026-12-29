@@ -49,14 +49,7 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
         val module = artifact.get()
         verifyPublishedArtifacts(stagedRepository, module, includesAndroid)
 
-        val fixture = stagedRepository.parentFile.resolve("consumer-$module")
-        files.copy {
-            from(consumerSources) {
-                exclude("**/.gradle/**", "**/.kotlin/**", "**/build/**")
-            }
-            from(catalog) { into("gradle") }
-            into(fixture)
-        }
+        val fixture = prepareConsumerWorkspace(stagedRepository)
 
         val tasks = mutableListOf(":jvm:check")
         val arguments =
@@ -114,5 +107,24 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
                 into(reports)
             }
         }
+    }
+
+    /**
+     * Copies the consumer sources and the version catalog into the workspace of the artifact.
+     *
+     * The workspace belongs to a single artifact and is cleared first, so a repeated run never
+     * reuses a source file that was removed or renamed since the previous run.
+     */
+    internal fun prepareConsumerWorkspace(stagedRepository: File): File {
+        val fixture = stagedRepository.parentFile.resolve("consumer-${artifact.get()}")
+        files.delete { delete(fixture) }
+        files.copy {
+            from(consumerSources) {
+                exclude("**/.gradle/**", "**/.kotlin/**", "**/build/**")
+            }
+            from(catalog) { into("gradle") }
+            into(fixture)
+        }
+        return fixture
     }
 }
