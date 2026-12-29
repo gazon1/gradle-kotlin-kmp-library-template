@@ -29,7 +29,10 @@ include(
     ":docs",
     ":lib",
     ":examples",
+    ":jvm-library",
 )
+
+project(":jvm-library").projectDir = file("verification/jvm-library")
 
 if (providers.gradleProperty("verifyAndroid").isPresent) {
     include(":android-library")

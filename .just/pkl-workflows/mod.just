@@ -15,9 +15,4 @@ check: test _check-drift
 
 [private]
 _check-drift:
-    #!/bin/sh
-    set -eu
-    generated=$(mktemp -d)
-    trap 'rm -rf "$generated"' EXIT
-    "{{ just_executable() }}" pkl-workflows::generate "$generated" >/dev/null
-    diff -ru .github/workflows "$generated"
+    scripts/check-workflow-drift.sh

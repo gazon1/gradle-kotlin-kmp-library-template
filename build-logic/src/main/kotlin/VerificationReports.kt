@@ -87,6 +87,9 @@ internal abstract class VerifyProfile : DefaultTask() {
             check(names.none { it.startsWith("com/example/library/examples/") }) {
                 "The production coverage report contains example classes."
             }
+            check(names.none { it.startsWith("com/example/verification/") }) {
+                "The production coverage report contains verification fixture classes."
+            }
             check(coverageHtml.get().asFile.length() > 0) { "The HTML coverage report is empty." }
         }
     }

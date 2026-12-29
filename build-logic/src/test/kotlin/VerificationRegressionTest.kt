@@ -205,6 +205,13 @@ class VerificationRegressionTest {
     }
 
     @Test
+    fun `a plain consumer acquires no Netty or serialization dependency`() {
+        val result = runner("optional-conventions", "verifyNoOptionalConventions").build()
+
+        result.task(":verifyNoOptionalConventions")?.outcome shouldBe TaskOutcome.SUCCESS
+    }
+
+    @Test
     fun `Kover refuses to aggregate examples with the production library`() {
         val result = runner("coverage", "koverVerify").buildAndFail()
 

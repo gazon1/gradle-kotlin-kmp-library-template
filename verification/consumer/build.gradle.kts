@@ -85,6 +85,13 @@ fun Project.verifyGraph(
                 check((modules - allowed).isEmpty()) {
                     "$classpath contains unexpected dependencies ${modules - allowed}."
                 }
+                val optional =
+                    modules.filter {
+                        it.contains("netty") || it.contains("serialization")
+                    }
+                check(optional.isEmpty()) {
+                    "$classpath acquired the opt-in conventions $optional."
+                }
             }
         }
     }

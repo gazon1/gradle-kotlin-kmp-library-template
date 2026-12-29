@@ -18,6 +18,11 @@ kotlin {
             kotlin.setSrcDirs(listOf("src/androidProfileTest/kotlin"))
         }
     }
+    if (module == "jvm-library") {
+        sourceSets.test {
+            kotlin.setSrcDirs(listOf("src/jvmLibraryTest/kotlin"))
+        }
+    }
 }
 
 dependencies {

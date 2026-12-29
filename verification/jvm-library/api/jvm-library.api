@@ -1,0 +1,4 @@
+public final class com/example/verification/JvmProfileProbeKt {
+	public static final fun jvmProfileProbe ()Ljava/lang/String;
+}
+

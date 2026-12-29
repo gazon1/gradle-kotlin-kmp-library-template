@@ -49,7 +49,7 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
         val module = artifact.get()
         verifyPublishedArtifacts(stagedRepository, module, includesAndroid)
 
-        val fixture = stagedRepository.parentFile.resolve("consumer")
+        val fixture = stagedRepository.parentFile.resolve("consumer-$module")
         files.copy {
             from(consumerSources) {
                 exclude("**/.gradle/**", "**/.kotlin/**", "**/build/**")
@@ -68,12 +68,10 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
                 "-PlibraryArtifact=$module",
             )
         val suite =
-            if (module ==
-                "android-library"
-            ) {
-                "PublishedAndroidProfileJvmTest"
-            } else {
-                "PublishedLibraryTest"
+            when (module) {
+                "android-library" -> "PublishedAndroidProfileJvmTest"
+                "jvm-library" -> "PublishedJvmLibraryTest"
+                else -> "PublishedLibraryTest"
             }
         if (includesAndroid) {
             arguments.add("-PverifyAndroid")

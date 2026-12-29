@@ -78,6 +78,7 @@ val includesAndroid = androidLibrary || androidFixture
 val libraryModel = if (androidLibrary) androidModel else jvmModel
 val jvmLibraryModel = libraryModel.filterKeys { !it.startsWith("testAndroidHostTest ") }
 val librarySuite = "TEST-com.example.library.CalculatorTest.xml"
+val jvmFixtureSuite = "TEST-com.example.verification.JvmProfileProbeTest.xml"
 
 private val verifyJvm =
     tasks.register<VerifyProfile>("verifyJvmProfile") {
@@ -101,6 +102,24 @@ private val verifyJvm =
         coverageXml.set(layout.buildDirectory.file("reports/kover/report.xml"))
         coverageHtml.set(layout.buildDirectory.file("reports/kover/html/index.html"))
     }
+
+private val verifyJvmFixture =
+    tasks.register<VerifyProfile>("verifyJvmFixtureProfile") {
+        group = "verification"
+        description = "Verifies the JVM-only fixture library and its test reports."
+        dependsOn(":jvm-library:build", ":jvm-library:verifyJvmTestResults")
+        // The Android profile puts the Android plugin on the shared build classpath.
+        expectedModel.set(
+            if (includesAndroid) jvmModel.filterKeys { it != "AGP classpath" } else jvmModel,
+        )
+        testResults.from(
+            project(
+                ":jvm-library",
+            ).layout.buildDirectory.file("test-results/jvmTest/$jvmFixtureSuite"),
+        )
+    }
+
+verifyJvm.configure { dependsOn(verifyJvmFixture) }
 
 if (includesAndroid) {
     tasks.register<VerifyProfile>("verifyAndroidProfile") {
@@ -133,7 +152,12 @@ if (includesAndroid) {
 gradle.projectsEvaluated {
     val lib = project(":lib")
     val jvm = lib.profileModel(listOf("jvmTest"))
-    verifyJvm.configure { actualModel.set(jvm) }
+    verifyJvm.configure {
+        actualModel.set(jvm)
+    }
+    verifyJvmFixture.configure {
+        actualModel.set(project(":jvm-library").profileModel(listOf("jvmTest")))
+    }
     if (includesAndroid) {
         tasks.named<VerifyProfile>("verifyAndroidProfile") {
             val testTasks = listOf("jvmTest", "testAndroidHostTest")
@@ -162,6 +186,7 @@ if (providers.gradleProperty("verifyPublication").isPresent) {
     val profile = verificationProfileName(includesAndroid)
     val work = layout.buildDirectory.dir("$VERIFICATION_WORK_DIR/$profile")
     val consumerReports = layout.buildDirectory.dir("consumer-reports/$profile")
+    val fixtureReports = layout.buildDirectory.dir("consumer-reports/fixture-$profile")
     val verifyPublished =
         tasks.register<VerifyPublishedLibrary>("verifyPublishedLibrary") {
             group = "verification"
@@ -176,13 +201,42 @@ if (providers.gradleProperty("verifyPublication").isPresent) {
             userHome.set(gradle.gradleUserHomeDir)
             reports.set(consumerReports)
         }
+    val fixturePublish = ":jvm-library:publishAllPublicationsToVerificationRepository"
+    val verifyFixture =
+        tasks.register<VerifyPublishedLibrary>("verifyPublishedJvmFixture") {
+            group = "verification"
+            description =
+                "Verifies the staged JVM-only fixture and builds the standalone consumer."
+            dependsOn(fixturePublish)
+            android.set(false)
+            artifact.set("jvm-library")
+            repository.set(work.map { it.dir("maven") })
+            consumerSources.set(layout.projectDirectory.dir("verification/consumer"))
+            catalog.set(layout.projectDirectory.file("gradle/libs.versions.toml"))
+            installation.set(gradle.gradleHomeDir)
+            userHome.set(gradle.gradleUserHomeDir)
+            reports.set(fixtureReports)
+        }
     val cleanup =
         tasks.register<Delete>("cleanPublishedVerification") {
-            mustRunAfter(publish, verifyPublished)
+            mustRunAfter(publish, fixturePublish, verifyPublished, verifyFixture)
             delete(work)
         }
     tasks.register<Delete>("preparePublishedVerification") {
-        delete(work, consumerReports)
+        delete(work, consumerReports, fixtureReports)
         finalizedBy(cleanup)
+    }
+}
+
+tasks.register("verifyProfileMatrix") {
+    group = "verification"
+    description =
+        "Verifies the selected library profile, the profile fixtures, and the published artifacts."
+    dependsOn(verifyJvm, verifyJvmFixture)
+    if (includesAndroid) {
+        dependsOn(tasks.named("verifyAndroidProfile"))
+    }
+    listOf("verifyPublishedLibrary", "verifyPublishedJvmFixture").forEach { name ->
+        tasks.findByName(name)?.let { dependsOn(it) }
     }
 }
