@@ -32,8 +32,17 @@ tasks.processTestResources {
     from(layout.projectDirectory.file("../gradle/libs.versions.toml")) {
         into("fixtures/abi-android/gradle")
     }
+    from(layout.projectDirectory.file("../gradle/libs.versions.toml")) {
+        into("fixtures/published-library/gradle")
+    }
+    from(layout.projectDirectory.file("../gradle/libs.versions.toml")) {
+        into("fixtures/profile/gradle")
+    }
     from(layout.projectDirectory.file("settings.gradle.kts")) {
         into("fixtures/dependency-version-policy/build-logic")
+    }
+    from(layout.projectDirectory.file("settings.gradle.kts")) {
+        into("fixtures/profile/build-logic")
     }
     from(layout.projectDirectory.file("../gradle/wrapper/gradle-wrapper.properties")) {
         into("fixtures/dependency-version-policy/gradle/wrapper")

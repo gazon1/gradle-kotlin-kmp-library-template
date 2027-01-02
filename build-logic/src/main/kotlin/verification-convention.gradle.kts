@@ -80,15 +80,21 @@ if (includesAndroid) {
     }
 }
 
+// The build logic is an included build of the template. A project that applies the convention
+// without that included build has no regression task to depend on.
+val regressionBuild = gradle.includedBuilds.find { it.name == "build-logic" }
 tasks.register("verifyRegressions") {
     group = "verification"
     description = "Runs the Gradle TestKit regression fixtures."
-    dependsOn(gradle.includedBuild("build-logic").task(":test"))
+    if (regressionBuild != null) {
+        dependsOn(regressionBuild.task(":test"))
+    }
 }
 
 if (providers.gradleProperty("verifyPublication").isPresent) {
-    val artifactId = if (androidFixture) "android-library" else "lib"
-    val producer = project(":$artifactId")
+    // The producer is the module of the verified profile. The Maven artifact ID is the one the
+    // producer publishes, which the published coordinates model reports.
+    val producer = project(if (androidFixture) ":android-library" else ":lib")
     evaluationDependsOn(producer.path)
     val coordinates =
         producer.extensions.findByType(PublishedCoordinates::class.java)
@@ -101,14 +107,21 @@ if (providers.gradleProperty("verifyPublication").isPresent) {
         tasks.register<VerifyPublishedLibrary>("verifyPublishedLibrary") {
             group = "verification"
             description = "Verifies Maven artifacts and builds the standalone consumer fixture."
-            dependsOn(publish, "${producer.path}:consumerRuntimeFingerprint")
+            dependsOn(
+                publish,
+                "${producer.path}:consumerRuntimeFingerprint",
+                "${producer.path}:publicationIdentity",
+            )
             android.set(includesAndroid)
-            artifact.set(artifactId)
+            artifact.set(coordinates.artifact)
             mavenGroup.set(coordinates.group)
             version.set(coordinates.version)
             repository.set(work.map { it.dir("maven") })
             runtimeFingerprint.set(
                 producer.layout.buildDirectory.file("verification/runtime-fingerprint.txt"),
+            )
+            publicationIdentity.set(
+                producer.layout.buildDirectory.file("publication/identity.json"),
             )
             consumerSources.set(layout.projectDirectory.dir("verification/consumer"))
             catalog.set(layout.projectDirectory.file("gradle/libs.versions.toml"))

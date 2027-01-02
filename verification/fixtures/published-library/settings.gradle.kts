@@ -3,4 +3,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "published-library"
-include(":renamed-library")
+include(":lib")

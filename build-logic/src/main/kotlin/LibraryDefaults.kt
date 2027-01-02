@@ -21,7 +21,9 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import javax.inject.Inject
 
 private const val COMPLETION_TIMEOUT_SECONDS = 10L
@@ -102,10 +104,8 @@ internal abstract class VerifyTestResults
         }
     }
 
-/** Receives Gradle completion events for the current build. */
-internal abstract class RequiredTestOutcomes :
-    BuildService<BuildServiceParameters.None>,
-    OperationCompletionListener {
+/** Records the completion of the tasks of the current build. */
+internal class TaskCompletions : OperationCompletionListener {
     private val outcomes = ConcurrentHashMap<String, CompletableFuture<Boolean>>()
 
     override fun onFinish(event: FinishEvent) {
@@ -120,14 +120,52 @@ internal abstract class RequiredTestOutcomes :
      * Reports whether the task completed successfully in the current build.
      *
      * A task that is excluded from the build never completes, so the lookup waits for the
-     * completion event and reports a failure when the event does not arrive.
+     * completion event and reports a failure when the event does not arrive. The completion
+     * events are delivered asynchronously, so the wait is bounded by the timeout even though the
+     * required task has already finished in the same build.
+     *
+     * An interrupted wait is not a missing completion event: the interrupt status is restored and
+     * the interruption is propagated, so a cancelled verification never continues as an ordinary
+     * failed verification.
      */
-    fun completedSuccessfully(taskPath: String): Boolean {
+    fun completedSuccessfully(
+        taskPath: String,
+        timeoutSeconds: Long = COMPLETION_TIMEOUT_SECONDS,
+    ): Boolean {
         val outcome = outcomes.computeIfAbsent(taskPath) { CompletableFuture() }
         return try {
-            outcome.get(COMPLETION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        } catch (e: Exception) {
+            outcome.get(timeoutSeconds, TimeUnit.SECONDS)
+        } catch (e: TimeoutException) {
             false
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw IllegalStateException(
+                "Interrupted while waiting for the completion of $taskPath.",
+                e,
+            )
+        } catch (e: ExecutionException) {
+            throw IllegalStateException("Could not read the completion of $taskPath.", e.cause ?: e)
         }
     }
+}
+
+/** Receives Gradle completion events for the current build. */
+internal abstract class RequiredTestOutcomes :
+    BuildService<BuildServiceParameters.None>,
+    OperationCompletionListener {
+    private val completions = TaskCompletions()
+
+    override fun onFinish(event: FinishEvent) {
+        completions.onFinish(event)
+    }
+
+    /**
+     * Reports whether the task completed successfully in the current build.
+     *
+     * @see TaskCompletions.completedSuccessfully
+     */
+    fun completedSuccessfully(
+        taskPath: String,
+        timeoutSeconds: Long = COMPLETION_TIMEOUT_SECONDS,
+    ): Boolean = completions.completedSuccessfully(taskPath, timeoutSeconds)
 }

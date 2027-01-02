@@ -40,6 +40,9 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
     @get:InputFile
     abstract val runtimeFingerprint: RegularFileProperty
 
+    @get:InputFile
+    abstract val publicationIdentity: RegularFileProperty
+
     @get:InputDirectory
     abstract val repository: DirectoryProperty
 
@@ -75,6 +78,12 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
         val includesAndroid = android.get()
         val stagedRepository = repository.get().asFile
         val module = artifact.get()
+        verifyPublicationIdentity(
+            publicationIdentity.get().asFile,
+            mavenGroup.get(),
+            module,
+            version.get(),
+        )
         verifyPublishedArtifacts(
             stagedRepository,
             module,

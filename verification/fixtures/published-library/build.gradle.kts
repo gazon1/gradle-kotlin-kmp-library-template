@@ -1,8 +1,6 @@
 plugins {
     base
-}
-
-// The publication convention stages the artifacts in this directory.
-tasks.register("preparePublishedVerification") {
-    delete(layout.buildDirectory.dir("tmp/verifyPublishedLibrary"))
+    // The convention verifies the published artifacts of the fixture library with the real
+    // verification tasks.
+    id("verification-convention")
 }

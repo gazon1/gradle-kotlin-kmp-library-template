@@ -76,11 +76,15 @@ val publicationVersion =
             .toString()
     }
 
-extensions.create("publishedCoordinates", PublishedCoordinates::class.java).apply {
-    group.set(groupId)
-    artifact.set(artifactId)
-    version.set(publicationVersion)
-}
+// The published coordinates are the single source of the Maven coordinates. A producer that
+// publishes under a different artifact ID declares it before the convention is applied, because
+// the Maven publication plugin accepts the coordinates only once.
+val publishedCoordinates =
+    extensions.findByType(PublishedCoordinates::class.java)
+        ?: extensions.create("publishedCoordinates", PublishedCoordinates::class.java)
+publishedCoordinates.group.convention(groupId)
+publishedCoordinates.artifact.convention(artifactId)
+publishedCoordinates.version.convention(publicationVersion)
 
 tasks.register<ConsumerRuntimeFingerprint>("consumerRuntimeFingerprint") {
     group = "verification"
@@ -90,9 +94,15 @@ tasks.register<ConsumerRuntimeFingerprint>("consumerRuntimeFingerprint") {
     fingerprint.set(layout.buildDirectory.file("verification/runtime-fingerprint.txt"))
 }
 
+// The identity of the publication is read from the published coordinates, so it always describes
+// the artifacts the publication carries.
 val publicationIdentity =
     JsonOutput.toJson(
-        mapOf("group" to groupId, "artifact" to artifactId, "version" to publicationVersion),
+        mapOf(
+            "group" to publishedCoordinates.group.get(),
+            "artifact" to publishedCoordinates.artifact.get(),
+            "version" to publishedCoordinates.version.get(),
+        ),
     )
 tasks.register("publicationIdentity") {
     val identity = publicationIdentity
@@ -127,7 +137,11 @@ configure<MavenPublishBaseExtension> {
         project.name,
         project.description,
     )
-    coordinates(groupId, artifactId, publicationVersion)
+    coordinates(
+        publishedCoordinates.group.get(),
+        publishedCoordinates.artifact.get(),
+        publishedCoordinates.version.get(),
+    )
     configure(
         KotlinMultiplatform(
             javadocJar = JavadocJar.Dokka("dokkaJavadocJar"),

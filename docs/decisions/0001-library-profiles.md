@@ -68,6 +68,36 @@ the consumer build runs on. The producer writes the declared runtime to a finger
 the consumer check consumes, so a changed runtime invalidates the up-to-date result. The
 machine-specific installation and user-home paths stay out of the relocatable task inputs.
 
+## Required test contract
+
+Each profile declares its required test tasks under `check`. A required task must complete
+successfully in the current build, and its JUnit XML reports must contain executed, successful
+tests. The completion is observed through Gradle build events instead of a task graph callback,
+so the verification stays compatible with the Gradle configuration cache. A required task that
+never completes, because it was excluded or skipped, fails the check after a bounded wait.
+A cancelled verification is not a missing report: the wait restores the interrupt status of the
+waiting thread and stops the check, so a cancelled build never continues as an ordinary failed
+verification. The report validation has a single implementation, so both profiles reject the
+same broken reports.
+
+The wait is bounded because the build events are delivered asynchronously: the required test task
+has already finished when the verification task starts, so the event only has to arrive. The
+bound covers that delay and keeps a missing event from blocking the build forever. The build
+service that records the events lives in the current build, so a repeated verification never
+reuses the outcome of an earlier build.
+
+## Published coordinates
+
+A producer declares its Maven coordinates in the `publishedCoordinates` extension. The publication
+convention, the publication identity, the staged verification repository, and the independent
+consumer read that model, so the verification never reconstructs the coordinates from the Gradle
+project name. The project path selects the producer of the verified profile, while the Maven
+artifact ID stays independent of that path. The Maven publication plugin accepts the coordinates
+only once per build, so a producer that publishes under a different artifact ID declares it
+before it applies the publication convention. The verification compares the published identity
+with the verified coordinates, so a producer whose model disagrees with its published artifacts
+fails the check instead of verifying an artifact that was never published.
+
 ## Convention boundaries
 
 - The profile plugins share Kotlin compiler, explicit API, test execution/reporting and

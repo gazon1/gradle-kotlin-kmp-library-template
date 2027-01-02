@@ -11,6 +11,27 @@ internal fun verificationProfileName(android: Boolean): String =
     if (android) "android-jvm" else "jvm"
 
 /**
+ * Verifies that the identity of the publication describes the verified coordinates.
+ *
+ * The identity is written by the publication convention from the published coordinates, so a
+ * mismatch reports that the producer published artifacts of different coordinates.
+ */
+internal fun verifyPublicationIdentity(
+    identity: File,
+    group: String,
+    module: String,
+    version: String,
+) {
+    val published = JsonSlurper().parse(identity).jsonObject()
+    val coordinates = mapOf("group" to group, "artifact" to module, "version" to version)
+    coordinates.forEach { (key, expected) ->
+        check(published[key] == expected) {
+            "The published identity $identity declares $key=${published[key]}, expected $expected."
+        }
+    }
+}
+
+/**
  * Verifies the published Maven artifacts of a producer module.
  *
  * The coordinates are the ones the producer publishes, so the verification does not depend on the

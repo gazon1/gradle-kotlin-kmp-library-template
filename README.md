@@ -174,11 +174,20 @@ Local builds and tests require no publishing credentials.
 - The required test tasks fail closed. A required task must complete successfully and its
   JUnit XML reports must contain executed, successful tests. Missing, empty, malformed, or
   failing reports fail the check, and `ignoreFailures` does not hide a failure. A skipped or
-  excluded required task fails even when another task produced reports.
+  excluded required task fails even when another task produced reports. A cancelled
+  verification restores the interrupt status of the waiting thread and stops the check
+  instead of reporting the required task as missing.
 - The verification code derives its expectations from the project's own metadata: the published
   Maven coordinates, the production sources of the modules, and the JUnit XML reports of the
   required test tasks. Renaming the sample package, class, or test suite, or publishing under a
   different group or artifact, does not require changes to the build logic.
+- The producer declares its Maven coordinates once in the `publishedCoordinates` extension. The
+  publication, the staged repository, and the independent consumer all read that model, so the
+  Gradle project name and the Maven artifact ID stay independent. The Maven publication plugin
+  accepts the coordinates only once, so a producer that publishes under a different artifact ID
+  declares it before it applies the publication convention. The verification compares the
+  published identity with the verified coordinates and rejects a producer whose model disagrees
+  with the artifacts it published.
 - The root Kover aggregate measures only `:lib`. The production-only baseline
   before the migration was **82.61% line coverage** (19 of 23 lines). The existing
   **30%** verification floor remains required by `check` and the JVM CI job.
@@ -202,7 +211,9 @@ Local builds and tests require no publishing credentials.
   reports, failing tests, ABI, compiler arguments, and the production coverage boundary.
 - The profile verification and the publication configuration are compatible with the Gradle
   Configuration Cache. Run `gradle verifyJvmProfile --configuration-cache` twice to see the stored
-  entry reused.
+  entry reused. The Gradle TestKit regressions cover the same contract for the profile
+  verification, the required test verification, the Android ABI verification, and the library
+  check.
 - Make **CI gate** a required status check for `main`. It requires the Android + JVM fixture
   lane for either library profile. With `android-jvm`, it also requires the Android build
   and host tests for `:lib`. Test report uploads are best-effort and the verification tasks

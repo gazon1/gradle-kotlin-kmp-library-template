@@ -226,13 +226,60 @@ class VerificationRegressionTest {
     }
 
     @Test
+    fun `the required test verification stores and reuses the configuration cache`() {
+        val build =
+            runner("test-results", "check", "-PpassFixtureTests", "--configuration-cache")
+
+        val initial = build.build()
+        initial.output shouldContain "Configuration cache entry stored."
+        initial.task(":jvmTest")?.outcome shouldBe TaskOutcome.SUCCESS
+        initial.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.SUCCESS
+
+        val repeated = build.build()
+        repeated.output shouldContain "Reusing configuration cache."
+        repeated.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.SUCCESS
+    }
+
+    @Test
+    fun `the profile verification stores and reuses the configuration cache`() {
+        val build = runner("profile", "verifyJvmProfile", "--configuration-cache")
+
+        val initial = build.build()
+        initial.output shouldContain "Configuration cache entry stored."
+        initial.task(":verifyJvmProfile")?.outcome shouldBe TaskOutcome.SUCCESS
+
+        val repeated = build.build()
+        repeated.output shouldContain "Reusing configuration cache."
+        repeated.task(":verifyJvmProfile")?.outcome shouldBe TaskOutcome.SUCCESS
+    }
+
+    @Test
+    fun `the Android profile verification stores and reuses the configuration cache`() {
+        val androidHome = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+        assumeTrue(
+            androidHome != null && File(androidHome).isDirectory,
+        ) { "The Android SDK is required." }
+        val build = compositeRunner("abi-android", "checkKotlinAbi", "--configuration-cache")
+
+        // The baseline of the fixture intentionally rejects the current API, so the build fails
+        // after the verification task has run. The configuration cache contract is still checked.
+        val initial = build.buildAndFail()
+        initial.output shouldContain "Configuration cache entry stored."
+        initial.task(":checkKotlinAbi")?.outcome shouldBe TaskOutcome.FAILED
+
+        val repeated = build.buildAndFail()
+        repeated.output shouldContain "Reusing configuration cache."
+        repeated.task(":checkKotlinAbi")?.outcome shouldBe TaskOutcome.FAILED
+    }
+
+    @Test
     fun `a changed declared runtime invalidates the published consumer check`() {
         val jdk17 = System.getenv("JDK_17")
         assumeTrue(jdk17 != null && File(jdk17).isDirectory) { "JDK 17 is required." }
-        val task = ":renamed-library:consumerRuntimeFingerprint"
+        val task = ":lib:consumerRuntimeFingerprint"
         val fingerprint =
             workspace
-                .resolve("renamed-library/build/verification/runtime-fingerprint.txt")
+                .resolve("lib/build/verification/runtime-fingerprint.txt")
                 .toFile()
         val build = runner("published-library", task)
 
@@ -257,20 +304,55 @@ class VerificationRegressionTest {
                 "published-library",
                 "-PverifyPublication",
                 "publishAllPublicationsToVerificationRepository",
+                ":lib:publicationIdentity",
             ).build()
 
         result
             .task(
-                ":renamed-library:publishAllPublicationsToVerificationRepository",
+                ":lib:publishAllPublicationsToVerificationRepository",
             )?.outcome shouldBe
             TaskOutcome.SUCCESS
-        verifyPublishedArtifacts(
-            workspace.resolve("build/tmp/verifyPublishedLibrary/jvm/maven").toFile(),
-            "renamed-library",
-            "org.example.renamed",
-            VERIFICATION_VERSION,
-            false,
-        )
+        publishedIdentity() shouldBe expectedIdentity()
+        publishedArtifactIds() shouldBe setOf("renamed-library", "renamed-library-jvm")
+    }
+
+    @Test
+    fun `published library verification resolves the artifact of the producer`() {
+        val jdk17 = System.getenv("JDK_17")
+        assumeTrue(jdk17 != null && File(jdk17).isDirectory) { "JDK 17 is required." }
+        val result =
+            runner("published-library", "-PverifyPublication", "verifyPublishedLibrary").build()
+
+        result.task(":verifyPublishedLibrary")?.outcome shouldBe TaskOutcome.SUCCESS
+        // The verification task reads the coordinates of the producer, so the staged artifacts and
+        // the independent consumer use the artifact of the producer and not the project name.
+        publishedIdentity() shouldBe expectedIdentity()
+        publishedArtifactIds() shouldBe setOf("renamed-library", "renamed-library-jvm")
+        val consumerReport =
+            workspace
+                .resolve("build/consumer-reports/jvm/test-results/test")
+                .toFile()
+        consumerReport
+            .listFiles { report -> report.name.startsWith("TEST-") }
+            .orEmpty()
+            .toList()
+            .verifyExecutedTests()
+    }
+
+    @Test
+    fun `published library verification rejects a model that disagrees with the artifacts`() {
+        val jdk17 = System.getenv("JDK_17")
+        assumeTrue(jdk17 != null && File(jdk17).isDirectory) { "JDK 17 is required." }
+        val result =
+            runner(
+                "published-library",
+                "-PverifyPublication",
+                "-PstalePublishedArtifact",
+                "verifyPublishedLibrary",
+            ).buildAndFail()
+
+        result.task(":verifyPublishedLibrary")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain "declares artifact=renamed-library, expected lib"
     }
 
     @Test
@@ -402,6 +484,41 @@ class VerificationRegressionTest {
         val destination = workspace.resolve(target).toFile()
         destination.parentFile.mkdirs()
         workspace.resolve("samples/$sample").toFile().copyTo(destination, overwrite = true)
+    }
+
+    /** The Maven coordinates the producer published, as declared by the publication convention. */
+    private fun publishedIdentity(): String =
+        workspace
+            .resolve("lib/build/publication/identity.json")
+            .toFile()
+            .readText()
+            .trim()
+
+    /** The coordinates the fixture producer publishes. */
+    private fun expectedIdentity(): String =
+        """
+        {"group":"org.example.renamed","artifact":"renamed-library","version":"$VERIFICATION_VERSION"}
+        """.trimIndent()
+
+    /** The artifact IDs of the Maven publications of the producer. */
+    private fun publishedArtifactIds(): Set<String> {
+        val publications =
+            workspace
+                .resolve(
+                    "lib/build/publications",
+                ).toFile()
+                .listFiles()
+                .orEmpty()
+        return publications
+            .map { it.resolve("pom-default.xml") }
+            .filter { it.isFile }
+            .map { pom ->
+                pom
+                    .xmlRoot()
+                    .getElementsByTagName("artifactId")
+                    .item(0)
+                    .textContent
+            }.toSet()
     }
 
     private fun runner(
