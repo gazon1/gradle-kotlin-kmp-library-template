@@ -198,6 +198,19 @@ class VerificationRegressionTest {
     }
 
     @Test
+    fun `check rejects an aggregated report that the supported platforms do not produce`() {
+        // The JUnit Platform of the supported profiles writes one report per suite, so an
+        // aggregated document is not part of the contract and must not be accepted silently.
+        val result =
+            runner("test-results", "check", "-PpassFixtureTests", "-PfixtureXml=aggregate")
+                .buildAndFail()
+
+        result.task(":jvmTest")?.outcome shouldBe TaskOutcome.SUCCESS
+        result.task(":verifyJvmTestResults")?.outcome shouldBe TaskOutcome.FAILED
+        result.output shouldContain "Malformed JUnit XML report:"
+    }
+
+    @Test
     fun `check fails for a test that ran and wrote a failure report`() {
         val result = runner("test-results", "check").buildAndFail()
 

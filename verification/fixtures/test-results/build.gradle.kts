@@ -46,6 +46,16 @@ tasks.named<Test>("jvmTest") {
                 """.trimIndent()
             }
 
+            "aggregate" -> {
+                """
+                <testsuites name="fixture" tests="1" skipped="0" failures="0" errors="0">
+                    <testsuite name="fixture.FailingTest" tests="1" skipped="0" failures="0" errors="0">
+                        <testcase name="passing" classname="fixture.FailingTest"/>
+                    </testsuite>
+                </testsuites>
+                """.trimIndent()
+            }
+
             "malformed" -> {
                 """<testsuite name="fixture.FailingTest" tests="1" skipped="0"""
             }
