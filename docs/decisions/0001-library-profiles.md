@@ -74,17 +74,24 @@ Each profile declares its required test tasks under `check`. A required task mus
 successfully in the current build, and its JUnit XML reports must contain executed, successful
 tests. The completion is observed through Gradle build events instead of a task graph callback,
 so the verification stays compatible with the Gradle configuration cache. A required task that
-never completes, because it was excluded or skipped, fails the check after a bounded wait.
-A cancelled verification is not a missing report: the wait restores the interrupt status of the
-waiting thread and stops the check, so a cancelled build never continues as an ordinary failed
-verification. The report validation has a single implementation, so both profiles reject the
-same broken reports.
+never completes, because it was excluded, fails the check without waiting for an event that
+cannot arrive. A cancelled verification is not a missing report: the wait restores the interrupt
+status of the waiting thread and stops the check, so a cancelled build never continues as an
+ordinary failed verification. The report validation has a single implementation, so both profiles
+reject the same broken reports.
 
-The wait is bounded because the build events are delivered asynchronously: the required test task
-has already finished when the verification task starts, so the event only has to arrive. The
-bound covers that delay and keeps a missing event from blocking the build forever. The build
-service that records the events lives in the current build, so a repeated verification never
-reuses the outcome of an earlier build.
+The wait for the completion event has no deadline. The build events are delivered
+asynchronously, so the required test task has already finished when the verification task starts
+and the event only has to arrive; a deadline would turn a late delivery into a false failure.
+Gradle publishes no event that reports the end of the build, so a required task that neither
+completes nor is excluded keeps the verification waiting until the build is cancelled. Only the
+command line can exclude a task, so the excluded task names of the start parameter decide whether
+a completion event can arrive at all. The build service that records the events lives in the
+current build, so a repeated verification never reuses the outcome of an earlier build.
+
+The supported platforms write one JUnit XML report per test suite, so the report validation
+reads a `testsuite` document. An aggregated `testsuites` document is not part of the contract and
+is rejected as a malformed report.
 
 ## Published coordinates
 

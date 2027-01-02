@@ -176,7 +176,11 @@ Local builds and tests require no publishing credentials.
   failing reports fail the check, and `ignoreFailures` does not hide a failure. A skipped or
   excluded required task fails even when another task produced reports. A cancelled
   verification restores the interrupt status of the waiting thread and stops the check
-  instead of reporting the required task as missing.
+  instead of reporting the required task as missing. The verification waits for the completion
+  event of the required task without a deadline, because a late event is not a missing event;
+  an excluded task never reports an event and therefore fails the check right away. The
+  supported platforms write one JUnit XML report per test suite, so an aggregated
+  `testsuites` document is rejected as a malformed report.
 - The verification code derives its expectations from the project's own metadata: the published
   Maven coordinates, the production sources of the modules, and the JUnit XML reports of the
   required test tasks. Renaming the sample package, class, or test suite, or publishing under a
