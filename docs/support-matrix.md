@@ -30,11 +30,12 @@ toolchain. The Kotlin language and API level default to 2.3.
 | Compilation succeeds | the profile task depends on the library build | a source file does not compile |
 | Required tests ran and passed | `verifyJvmTestResults` and `verifyTestAndroidHostTestResults` require successful task outcomes and non-empty JUnit XML | a test task is skipped, cancelled, or reports no executed test |
 | The public ABI matches the baseline | `checkKotlinAbi` compares the dumps in `lib/api/` | a public declaration is added, changed, or removed without a baseline update |
-| Coverage measures production code only | the root Kover aggregate accepts `:lib` alone and `verifyProductionCoverage` inspects the XML and HTML reports | the aggregate includes another project or the library class is missing |
+| Coverage measures production code only | the root Kover aggregate accepts `:lib` alone and `verifyProductionCoverage` inspects the XML and HTML reports | the aggregate includes another project or the library package is missing |
 | The published artifacts are consumable | `verifyPublishedLibrary` stages the artifacts and builds an independent consumer | an artifact, variant, or metadata file is missing |
 | The consumer resolves the expected variant and dependencies | the consumer asserts the selected variant, platform attribute, and dependency set | a variant is missing or an unexpected dependency appears |
 | Custom compiler arguments survive the convention | the `compiler-arguments` fixture compiles with added opt-ins | a consumer option is dropped by the convention |
 | The generated workflows match their source | `just workflows-check` regenerates and diffs the workflows, then lints the YAML and the action lock | a workflow drifts, an action pin is invalid, or the lock misses an entry |
+| The publication credentials stay behind the release gate | the workflow policy test evaluates the Pkl sources and checks the trigger, the gate condition, the environment, and the secret holders of every job | a job can reach the credentials without the release gate |
 | Every required CI lane succeeded | the `CI gate` job evaluates the lane results | a lane fails, is cancelled, or is skipped |
 
 ## Regression fixtures
@@ -97,7 +98,7 @@ independent Android fixture.
 | The generated workflows drift from their source | `scripts/check-workflow-drift.sh` fails the comparison. |
 | The action lock misses an entry or an unpinned SHA | The Pkl generation fails. |
 | A required CI lane fails, is cancelled, or is skipped | The `CI gate` job fails. |
-| A pull request from a fork reaches the publication credentials | The workflow policy test fails. |
+| A pull request from a fork reaches the publication credentials | The workflow policy test fails. It evaluates the Pkl sources, so the check cannot be bypassed by reshaping the generated YAML. |
 
 ## Known limitations
 

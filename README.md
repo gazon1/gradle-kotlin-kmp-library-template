@@ -224,7 +224,7 @@ Run `just` to list every recipe. The recipes below are the same checks CI runs.
 | `just coverage` | Production coverage floor, XML and HTML reports | `tests` |
 | `just lint` | ktlint formatting | `ktlint` |
 | `just detekt` | Detekt analysis | `detekt` |
-| `just workflows-check` | Workflow drift, action lock, and YAML lint | `workflow-validation` |
+| `just workflows-check` | Workflow drift, action lock, publication policy, and YAML lint | `workflow-validation` |
 | `just release-policy` | Release policy tests | `release-policy` |
 | `just android` | Android build and host tests | `android` (Android profile only) |
 | `just android-fixture` | Android fixture and its independent consumers | `android-fixture` |

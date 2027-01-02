@@ -197,7 +197,9 @@ tasks.register("verifyProfileMatrix") {
     verifyPublished.forEach { dependsOn(it) }
 }
 
-// The profile of a library project is final only after every project is configured.
+// The KMP model of a library project is final only after every project is configured. The
+// snapshot is taken here, at configuration time, and stored as an immutable value, so the
+// verification tasks never read another project while they run.
 gradle.projectsEvaluated {
     verifyLibrary.configure { actual.set(project(":lib").libraryProfile()) }
     verifyJvmFixture.configure { actual.set(project(":jvm-library").libraryProfile()) }

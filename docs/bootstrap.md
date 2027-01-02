@@ -120,7 +120,7 @@ These literals name the template. Replace them with your own values.
 | `yourusername`, `Your Name` | `gradle.properties` | your developer id and name |
 | `kotlin-kmp-library` | `settings.gradle.kts` | your repository name |
 | `lib` | the library module path and directory | your artifact id |
-| `com/example/library/Calculator` | `build-logic/src/main/kotlin/VerificationReports.kt` | the production class the coverage report must contain |
+| `com/example/library` | `build-logic/src/main/kotlin/VerificationReports.kt` | the production package the coverage report must contain |
 | `com.example.mylibrary` | the Android namespace | your Android namespace |
 | `com.github.gazon1.gradle-kotlin-kmp-library-template` | `docs/releasing.md` | your JitPack coordinates |
 
@@ -131,9 +131,8 @@ The template ships a `Calculator` sample to prove the conventions work.
 1. Replace `lib/src/**` with your own sources and `lib/src/commonTest` with your own tests.
 2. Update the API baseline. The dumps live in `lib/api/`. Run
    `gradle :lib:updateKotlinAbi` and review the diff before committing it.
-3. Update the production class the coverage report must contain. The coverage verification
-   expects `com/example/library/Calculator` in
-   `build-logic/src/main/kotlin/VerificationReports.kt`.
+3. Update the production package the coverage report must contain. The coverage verification
+   expects `com/example/library` in `build-logic/src/main/kotlin/VerificationReports.kt`.
 4. Update the sample consumers in `verification/consumer` if the published API changes, and the
    fixtures in `verification/jvm-library`, `verification/android-library`, and
    `verification/fixtures`.
@@ -153,7 +152,7 @@ survive the rename. Everything else in the sample is yours to delete.
 | `just consumer` | Publishes to a local staging repository and builds an independent consumer against the artifacts. |
 | `just matrix` | Verifies the selected profile, the JVM-only fixture, and the published artifacts. |
 | `just lint`, `just detekt` | Formatting and static analysis. |
-| `just workflows-check` | Regenerates the workflows from Pkl and fails on drift or an invalid action pin. |
+| `just workflows-check` | Regenerates the workflows from Pkl and fails on drift, an invalid action pin, or a broken publication policy. |
 | `just android-fixture` | Android profile only: builds the Android fixture and its independent consumers. |
 
 `just consumer` needs no publication credentials. It stages the artifacts in

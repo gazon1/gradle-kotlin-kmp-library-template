@@ -7,19 +7,34 @@ import { test } from 'node:test';
 
 const repositoryRoot = process.cwd();
 
-const PUBLICATION_WORKFLOWS = [
-  'build.yml',
-  'semantic-release.yml',
-  'verify-release.yml',
-  'publish-docs.yml',
-];
+/** The Pkl module every committed workflow is generated from. */
+const WORKFLOW_MODULES = {
+  'build.yml': 'Build.pkl',
+  'semantic-release.yml': 'Release.pkl',
+  'verify-release.yml': 'VerifyRelease.pkl',
+  'publish-docs.yml': 'Docs.pkl',
+};
 
 const PUBLICATION_SECRETS = ['MAVEN_CENTRAL_USERNAME', 'MAVEN_CENTRAL_PASSWORD', 'MAVEN_SIGNING_KEY'];
 
-const readWorkflow = (name) => readFileSync(join(repositoryRoot, '.github', 'workflows', name), 'utf8');
+/** Evaluates a Pkl module and returns it as a plain object. */
+const evaluate = (root, module) => {
+  const result = spawnSync('pkl', ['eval', '--format', 'json', `.github/pkl/${module}`], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  assert.ok(!result.error, `pkl is required to evaluate the workflow sources: ${result.error?.message}`);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  try {
+    return JSON.parse(result.stdout);
+  } catch {
+    throw new Error(`pkl did not return JSON for ${module}: ${result.stdout}`);
+  }
+};
 
-const loadWorkflows = () =>
-  PUBLICATION_WORKFLOWS.map((name) => ({ name, content: readWorkflow(name) }));
+/** Evaluates every workflow module of a repository copy. */
+const evaluateWorkflows = (root) =>
+  Object.entries(WORKFLOW_MODULES).map(([name, module]) => ({ name, workflow: evaluate(root, module) }));
 
 const copyRepository = () => {
   const root = mkdtempSync(join(tmpdir(), 'workflow-validation-'));
@@ -33,77 +48,64 @@ const copyRepository = () => {
   return root;
 };
 
+/** Replaces a fragment of a Pkl source in a repository copy. */
+const mutatePkl = (root, module, from, to) => {
+  const path = join(root, '.github', 'pkl', module);
+  const content = readFileSync(path, 'utf8');
+  assert.ok(content.includes(from), `The Pkl source does not contain: ${from}`);
+  writeFileSync(path, content.replace(from, to));
+};
+
 const runDriftCheck = (root) =>
   spawnSync('bash', [join(root, 'scripts', 'check-workflow-drift.sh')], {
     cwd: root,
     encoding: 'utf8',
   });
 
-/** The jobs of a workflow, keyed by job name. */
-const jobsOf = (workflow) => {
-  const lines = workflow.split('\n');
-  const start = lines.findIndex((line) => /^jobs:\s*$/.test(line));
-  assert.notEqual(start, -1, 'The workflow has no jobs.');
-  const jobs = new Map();
-  let current = null;
-  for (const line of lines.slice(start + 1)) {
-    const trimmed = line.trim();
-    if (trimmed !== '' && !/^\s/.test(line) && !trimmed.startsWith('#')) {
-      break;
-    }
-    const header = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(line);
-    if (header) {
-      current = header[1];
-      jobs.set(current, []);
-    } else if (current) {
-      jobs.get(current).push(line);
-    }
+/** Every string of a workflow fragment. */
+const stringsOf = (value) => {
+  if (typeof value === 'string') {
+    return [value];
   }
-  return jobs;
+  if (Array.isArray(value)) {
+    return value.flatMap(stringsOf);
+  }
+  if (value && typeof value === 'object') {
+    return Object.values(value).flatMap(stringsOf);
+  }
+  return [];
 };
 
 /** Fails when a workflow can reach the publication credentials without the release gate. */
 const assertPublicationIsProtected = (workflows) => {
-  for (const workflow of workflows) {
-    assert.doesNotMatch(workflow.content, /pull_request_target/, workflow.name);
+  for (const { name, workflow } of workflows) {
+    assert.ok(
+      !('pull_request_target' in workflow.on),
+      `${name} must not run on a pull request target event.`,
+    );
   }
 
-  const release = jobsOf(workflows.find((workflow) => workflow.name === 'semantic-release.yml').content);
-  const publish = release.get('publish');
+  const release = workflows.find((entry) => entry.name === 'semantic-release.yml').workflow;
+  const publish = release.jobs.publish;
   assert.ok(publish, 'The semantic release workflow has no publish job.');
-  const published = publish.join('\n');
-  assert.match(published, /github\.event_name == 'push'/);
-  assert.match(published, /github\.ref == 'refs\/heads\/main'/);
-  assert.match(published, /vars\.RELEASE_ENABLED == 'true'/);
-  assert.match(published, /name: maven-central/);
+  assert.match(publish.if ?? '', /github\.event_name == 'push'/);
+  assert.match(publish.if ?? '', /github\.ref == 'refs\/heads\/main'/);
+  assert.match(publish.if ?? '', /vars\.RELEASE_ENABLED == 'true'/);
+  assert.equal(publish.environment?.name, 'maven-central');
 
   for (const secret of PUBLICATION_SECRETS) {
-    const holders = [...release.entries()]
-      .filter(([, lines]) => lines.join('\n').includes(`secrets.${secret}`))
+    const holders = Object.entries(release.jobs)
+      .filter(([, job]) => stringsOf(job).some((value) => value.includes(`secrets.${secret}`)))
       .map(([name]) => name);
     assert.deepEqual(holders, ['publish'], secret);
   }
 
-  const build = jobsOf(workflows.find((workflow) => workflow.name === 'build.yml').content);
-  const gate = build.get('release');
+  const build = workflows.find((entry) => entry.name === 'build.yml').workflow;
+  const gate = build.jobs.release;
   assert.ok(gate, 'The CI workflow has no release job.');
-  assert.match(gate.join('\n'), /needs\.ci-gate\.result == 'success'/);
+  assert.match(gate.if ?? '', /needs\.ci-gate\.result == 'success'/);
+  assert.deepEqual(gate.needs, ['ci-gate']);
 };
-
-/** Removes the condition that gates the publication job. */
-const withoutPublishCondition = (content) => {
-  const lines = content.split('\n');
-  const job = lines.indexOf('  publish:');
-  assert.notEqual(job, -1, 'The workflow has no publish job.');
-  const condition = lines.findIndex((line, index) => index > job && line.startsWith('    if: '));
-  assert.notEqual(condition, -1, 'The publish job has no condition.');
-  lines.splice(condition, 1);
-  return lines.join('\n');
-};
-
-/** Replaces the content of one workflow. */
-const withWorkflow = (workflows, name, content) =>
-  workflows.map((workflow) => (workflow.name === name ? { ...workflow, content } : workflow));
 
 test('the committed workflows match the generated sources', () => {
   const result = runDriftCheck(repositoryRoot);
@@ -163,45 +165,68 @@ test('an action without a full commit SHA fails the lock validation', () => {
 });
 
 test('the publication credentials stay behind the release gate', () => {
-  assertPublicationIsProtected(loadWorkflows());
+  assertPublicationIsProtected(evaluateWorkflows(repositoryRoot));
 });
 
 test('a publish job without the release gate fails the validation', () => {
-  const workflows = loadWorkflows();
-  const release = workflows.find((workflow) => workflow.name === 'semantic-release.yml');
-  const broken = withWorkflow(
-    workflows,
-    release.name,
-    withoutPublishCondition(release.content),
-  );
+  const root = copyRepository();
+  try {
+    mutatePkl(
+      root,
+      'Policy.pkl',
+      `hidden publication = trustedPush + " && vars.RELEASE_ENABLED == 'true'"`,
+      'hidden publication = trustedPush',
+    );
+    const workflows = evaluateWorkflows(root);
 
-  assert.throws(() => assertPublicationIsProtected(broken));
+    assert.throws(() => assertPublicationIsProtected(workflows));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('a publishing credential outside the publish job fails the validation', () => {
-  const workflows = loadWorkflows();
-  const release = workflows.find((workflow) => workflow.name === 'semantic-release.yml');
-  const broken = withWorkflow(
-    workflows,
-    release.name,
-    release.content.replace(
-      '    - run: just release-dry-run',
-      '    - run: just release-dry-run\n      env:\n' +
-        '        MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}',
-    ),
-  );
+  const root = copyRepository();
+  try {
+    mutatePkl(
+      root,
+      'Release.pkl',
+      'new { run = "just release-dry-run" }',
+      'new { run = "just release-dry-run"; env { MAVEN_CENTRAL_USERNAME = "${{ secrets.MAVEN_CENTRAL_USERNAME }}" } }',
+    );
+    const workflows = evaluateWorkflows(root);
 
-  assert.throws(() => assertPublicationIsProtected(broken));
+    assert.throws(() => assertPublicationIsProtected(workflows));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('a pull request trigger that can reach the credentials fails the validation', () => {
-  const workflows = loadWorkflows();
-  const build = workflows.find((workflow) => workflow.name === 'build.yml');
-  const broken = withWorkflow(
-    workflows,
-    build.name,
-    build.content.replace('  pull_request: {}', '  pull_request_target: {}'),
-  );
+  const root = copyRepository();
+  try {
+    mutatePkl(root, 'Build.pkl', '["pull_request"]', '["pull_request_target"]');
+    const workflows = evaluateWorkflows(root);
 
-  assert.throws(() => assertPublicationIsProtected(broken));
+    assert.throws(() => assertPublicationIsProtected(workflows));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a release that ignores the CI gate fails the validation', () => {
+  const root = copyRepository();
+  try {
+    mutatePkl(
+      root,
+      'Policy.pkl',
+      "hidden releaseCondition = \"${{ needs.ci-gate.result == 'success' && \" + publication + \" }}\"",
+      'hidden releaseCondition = "${{ " + publication + " }}"',
+    );
+    const workflows = evaluateWorkflows(root);
+
+    assert.throws(() => assertPublicationIsProtected(workflows));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

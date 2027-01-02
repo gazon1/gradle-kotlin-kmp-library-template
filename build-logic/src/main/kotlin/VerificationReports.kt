@@ -43,6 +43,15 @@ private fun File.executedTestCount(): Int {
     return tests - skipped
 }
 
+/** The package of the shipped library. The coverage report must contain it and nothing else. */
+private const val PRODUCTION_PACKAGE = "com/example/library/"
+
+/** The package of the example project. It is never part of the production coverage. */
+private const val EXAMPLES_PACKAGE = "com/example/library/examples/"
+
+/** The package of the verification fixtures. It is never part of the production coverage. */
+private const val VERIFICATION_PACKAGE = "com/example/verification/"
+
 /** Checks that the production coverage report covers the library and nothing else. */
 internal abstract class VerifyProductionCoverage : DefaultTask() {
     @get:InputFile
@@ -59,15 +68,20 @@ internal abstract class VerifyProductionCoverage : DefaultTask() {
             (0 until classes.length).map { index ->
                 (classes.item(index) as Element).getAttribute("name")
             }
-        check("com/example/library/Calculator" in names) {
-            "The production coverage report is missing Calculator."
-        }
-        check(names.none { it.startsWith("com/example/library/examples/") }) {
-            "The production coverage report contains example classes."
-        }
-        check(names.none { it.startsWith("com/example/verification/") }) {
-            "The production coverage report contains verification fixture classes."
-        }
+        verifyProductionCoverage(names)
         check(coverageHtml.get().asFile.length() > 0) { "The HTML coverage report is empty." }
+    }
+}
+
+/** Checks that the coverage report covers the shipped library and nothing else. */
+internal fun verifyProductionCoverage(classNames: List<String>) {
+    check(classNames.any { it.startsWith(PRODUCTION_PACKAGE) }) {
+        "The production coverage report does not cover the library package $PRODUCTION_PACKAGE."
+    }
+    check(classNames.none { it.startsWith(EXAMPLES_PACKAGE) }) {
+        "The production coverage report contains example classes."
+    }
+    check(classNames.none { it.startsWith(VERIFICATION_PACKAGE) }) {
+        "The production coverage report contains verification fixture classes."
     }
 }

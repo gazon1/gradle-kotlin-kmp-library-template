@@ -8,7 +8,7 @@ generate $directory=".github/workflows":
 test:
     node --test .github/scripts/*.test.mjs
 
-[doc('Check workflow drift and validate the generated YAML')]
+[doc('Check workflow drift, the publication policy, and the generated YAML')]
 check: test _check-drift
     actionlint .github/workflows/*.yml
     yamllint -c .github/yamllint.yml .github/workflows/*.yml .github/pkl/actions.lock.yml
