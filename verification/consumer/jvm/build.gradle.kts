@@ -3,17 +3,13 @@ plugins {
 }
 
 val verifyAndroid = providers.gradleProperty("verifyAndroid").isPresent
-val groupId = providers.gradleProperty("libraryGroup").orElse("com.example.library").get()
-val module =
-    providers
-        .gradleProperty("libraryArtifact")
-        .orElse(if (verifyAndroid) "android-library" else "lib")
-        .get()
+val groupId = providers.gradleProperty("libraryGroup").get()
+val module = providers.gradleProperty("libraryArtifact").get()
 val libraryVersion = providers.gradleProperty("libraryVersion").get()
 
 kotlin {
     jvmToolchain(17)
-    if (module == "android-library") {
+    if (verifyAndroid) {
         sourceSets.test {
             kotlin.setSrcDirs(listOf("src/androidProfileTest/kotlin"))
         }

@@ -37,6 +37,74 @@ The Kotlin language and API level defaults remain 2.3 independently of the compi
   [Gradle Java compatibility](https://docs.gradle.org/9.8.1/userguide/compatibility.html#java)
   [AGP 9.4 compatibility](https://developer.android.com/build/releases/agp-9-4-0-release-notes#compatibility)
 
+## ABI validation
+
+The profile conventions enable the Kotlin Gradle Plugin's built-in `abiValidation`. The API is
+experimental, so every reference to `ExperimentalAbiValidation` and `abiValidation` is isolated in
+`build-logic/src/main/kotlin/AbiValidation.kt`, and library build files never opt in themselves.
+Each profile keeps its own baseline per published target, so the JVM and the Android + JVM profile
+have independent API dumps. An incompatible public API change must fail the ABI check in both
+profiles. The TestKit regressions prove that a removed public function fails the ABI check of the
+JVM profile and of the Android + JVM profile.
+
+The first-party implementation is preferred over the standalone Kotlin Binary Compatibility
+Validator, whose maintainers state that it is in maintenance mode and that new functionality moves
+into the Kotlin Gradle Plugin.
+[KGP binary compatibility validation](https://kotlinlang.org/docs/gradle-binary-compatibility-validation.html)
+[Binary Compatibility Validator](https://github.com/Kotlin/binary-compatibility-validator)
+
+Kotlin plugin updates must run the full ABI regression path and require review of intentional
+dump-format or baseline changes. Re-evaluate this decision when the plugin marks the API stable or
+changes its compatibility contract.
+
+## Consumer verification runtime
+
+The published-artifact consumer check runs an independent Gradle build through the Tooling API.
+The Gradle version and the Java runtime of that build are declared task inputs, so an up-to-date
+result proves that the current runtime verified the published artifacts. The runtime defaults to
+the runtime of the producer build. `-PconsumerJavaVersion` declares a different consumer JDK and
+resolves the matching Java toolchain, so the declared version always describes the installation
+the consumer build runs on. The producer writes the declared runtime to a fingerprint file that
+the consumer check consumes, so a changed runtime invalidates the up-to-date result. The
+machine-specific installation and user-home paths stay out of the relocatable task inputs.
+
+## Required test contract
+
+Each profile declares its required test tasks under `check`. A required task must complete
+successfully in the current build, and its JUnit XML reports must contain executed, successful
+tests. The completion is observed through Gradle build events instead of a task graph callback,
+so the verification stays compatible with the Gradle configuration cache. A required task that
+never completes, because it was excluded, fails the check without waiting for an event that
+cannot arrive. A cancelled verification is not a missing report: the wait restores the interrupt
+status of the waiting thread and stops the check, so a cancelled build never continues as an
+ordinary failed verification. The report validation has a single implementation, so both profiles
+reject the same broken reports.
+
+The wait for the completion event has no deadline. The build events are delivered
+asynchronously, so the required test task has already finished when the verification task starts
+and the event only has to arrive; a deadline would turn a late delivery into a false failure.
+Gradle publishes no event that reports the end of the build, so a required task that neither
+completes nor is excluded keeps the verification waiting until the build is cancelled. Only the
+command line can exclude a task, so the excluded task names of the start parameter decide whether
+a completion event can arrive at all. The build service that records the events lives in the
+current build, so a repeated verification never reuses the outcome of an earlier build.
+
+The supported platforms write one JUnit XML report per test suite, so the report validation
+reads a `testsuite` document. An aggregated `testsuites` document is not part of the contract and
+is rejected as a malformed report.
+
+## Published coordinates
+
+A producer declares its Maven coordinates in the `publishedCoordinates` extension. The publication
+convention, the publication identity, the staged verification repository, and the independent
+consumer read that model, so the verification never reconstructs the coordinates from the Gradle
+project name. The project path selects the producer of the verified profile, while the Maven
+artifact ID stays independent of that path. The Maven publication plugin accepts the coordinates
+only once per build, so a producer that publishes under a different artifact ID declares it
+before it applies the publication convention. The verification compares the published identity
+with the verified coordinates, so a producer whose model disagrees with its published artifacts
+fails the check instead of verifying an artifact that was never published.
+
 ## Convention boundaries
 
 - The profile plugins share Kotlin compiler, explicit API, test execution/reporting and

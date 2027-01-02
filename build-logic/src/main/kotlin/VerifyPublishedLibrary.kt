@@ -10,16 +10,38 @@ import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.TaskAction
 import org.gradle.tooling.GradleConnector
-import java.io.File
 import javax.inject.Inject
 
-/** Runs the standalone consumer against the Maven repository produced by the publication tasks. */
+/**
+ * Runs the standalone consumer against the Maven repository produced by the publication tasks.
+ *
+ * The published coordinates and the Gradle and Java runtime are declared inputs, so an up-to-date
+ * result proves that the current runtime verified the published artifacts.
+ */
 internal abstract class VerifyPublishedLibrary : DefaultTask() {
     @get:Input
     abstract val android: Property<Boolean>
 
     @get:Input
     abstract val artifact: Property<String>
+
+    @get:Input
+    abstract val mavenGroup: Property<String>
+
+    @get:Input
+    abstract val version: Property<String>
+
+    @get:Input
+    abstract val gradleVersion: Property<String>
+
+    @get:Input
+    abstract val javaVersion: Property<String>
+
+    @get:InputFile
+    abstract val runtimeFingerprint: RegularFileProperty
+
+    @get:InputFile
+    abstract val publicationIdentity: RegularFileProperty
 
     @get:InputDirectory
     abstract val repository: DirectoryProperty
@@ -36,18 +58,39 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
     @get:Internal
     abstract val userHome: DirectoryProperty
 
+    @get:Internal
+    abstract val javaHome: DirectoryProperty
+
     @get:OutputDirectory
     abstract val reports: DirectoryProperty
 
     @get:Inject
     protected abstract val files: FileSystemOperations
 
+    init {
+        notCompatibleWithConfigurationCache(
+            "Runs a nested consumer build through the Gradle Tooling API.",
+        )
+    }
+
     @TaskAction
     fun verify() {
         val includesAndroid = android.get()
         val stagedRepository = repository.get().asFile
         val module = artifact.get()
-        verifyPublishedArtifacts(stagedRepository, module, includesAndroid)
+        verifyPublicationIdentity(
+            publicationIdentity.get().asFile,
+            mavenGroup.get(),
+            module,
+            version.get(),
+        )
+        verifyPublishedArtifacts(
+            stagedRepository,
+            module,
+            mavenGroup.get(),
+            version.get(),
+            includesAndroid,
+        )
 
         val fixture = stagedRepository.parentFile.resolve("consumer")
         files.copy {
@@ -64,17 +107,10 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
                 "--continue",
                 "--no-configuration-cache",
                 "-PverificationRepository=${stagedRepository.absolutePath}",
-                "-PlibraryVersion=$VERIFICATION_VERSION",
+                "-PlibraryGroup=${mavenGroup.get()}",
+                "-PlibraryVersion=${version.get()}",
                 "-PlibraryArtifact=$module",
             )
-        val suite =
-            if (module ==
-                "android-library"
-            ) {
-                "PublishedAndroidProfileJvmTest"
-            } else {
-                "PublishedLibraryTest"
-            }
         if (includesAndroid) {
             arguments.add("-PverifyAndroid")
             tasks.addAll(
@@ -96,7 +132,7 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
             connector.connect().use { connection ->
                 connection
                     .newBuild()
-                    .setJavaHome(File(System.getProperty("java.home")))
+                    .setJavaHome(javaHome.get().asFile)
                     .forTasks(*tasks.toTypedArray())
                     .withArguments(arguments)
                     .setStandardOutput(System.out)
@@ -104,9 +140,13 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
                     .run()
             }
             build
-                .resolve(
-                    "test-results/test/TEST-com.example.consumer.$suite.xml",
-                ).verifyExecutedTests()
+                .resolve("test-results/test")
+                .listFiles { report ->
+                    report.name.startsWith("TEST-") &&
+                        report.name.endsWith(".xml")
+                }?.toList()
+                .orEmpty()
+                .verifyExecutedTests()
         } finally {
             connector.disconnect()
             files.sync {

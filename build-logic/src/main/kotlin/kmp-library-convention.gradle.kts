@@ -1,5 +1,4 @@
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_3
-import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 
 plugins {
     kotlin("multiplatform")
@@ -16,10 +15,7 @@ kotlin {
         allWarningsAsErrors.convention(false)
     }
 
-    @OptIn(ExperimentalAbiValidation::class)
-    abiValidation {
-        keepLocallyUnsupportedTargets.set(false)
-    }
+    configureAbiValidation()
 
     jvm {
         compilerOptions {

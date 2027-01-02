@@ -4,7 +4,7 @@ set positional-arguments
 [doc('Run JVM and example tests and check production coverage')]
 jvm:
     python3 -m unittest scripts/test_setup_gradle_home.py scripts/test_gw.py
-    gradle --no-configuration-cache -PciProfileLanes verifyJvmProfile verifyRegressions
+    gradle -PciProfileLanes verifyJvmProfile verifyRegressions
 
 [doc('Check Kotlin formatting with ktlint')]
 lint: _ktlint

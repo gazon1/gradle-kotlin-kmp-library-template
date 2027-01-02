@@ -109,7 +109,9 @@ The Android and JVM tests both run `commonTest`. The Android compilation and
 
 Regenerate workflows with `just workflows` and run `just android api consumer`.
 With either library profile, run `just android-fixture` to check the Android + JVM fixture
-and compile independent consumers against its staged artifacts.
+and compile independent consumers against its staged artifacts. The command also runs the
+Android ABI regression, which proves that an incompatible public API change fails the
+Android profile.
 
 #### Android runtime smoke test
 
@@ -166,6 +168,30 @@ Local builds and tests require no publishing credentials.
   or `gradle -PverifyAndroid :android-library:updateKotlinAbi`, then review and
   include the dump diff with the source change. Both profile dumps cover every
   published platform in the module and have no custom exclusions.
+  The Kotlin Gradle Plugin's ABI validation API is still experimental, so the
+  convention isolates the opt-in and the
+  [profile ADR](docs/decisions/0001-library-profiles.md#abi-validation) records the decision.
+- The required test tasks fail closed. A required task must complete successfully and its
+  JUnit XML reports must contain executed, successful tests. Missing, empty, malformed, or
+  failing reports fail the check, and `ignoreFailures` does not hide a failure. A skipped or
+  excluded required task fails even when another task produced reports. A cancelled
+  verification restores the interrupt status of the waiting thread and stops the check
+  instead of reporting the required task as missing. The verification waits for the completion
+  event of the required task without a deadline, because a late event is not a missing event;
+  an excluded task never reports an event and therefore fails the check right away. The
+  supported platforms write one JUnit XML report per test suite, so an aggregated
+  `testsuites` document is rejected as a malformed report.
+- The verification code derives its expectations from the project's own metadata: the published
+  Maven coordinates, the production sources of the modules, and the JUnit XML reports of the
+  required test tasks. Renaming the sample package, class, or test suite, or publishing under a
+  different group or artifact, does not require changes to the build logic.
+- The producer declares its Maven coordinates once in the `publishedCoordinates` extension. The
+  publication, the staged repository, and the independent consumer all read that model, so the
+  Gradle project name and the Maven artifact ID stay independent. The Maven publication plugin
+  accepts the coordinates only once, so a producer that publishes under a different artifact ID
+  declares it before it applies the publication convention. The verification compares the
+  published identity with the verified coordinates and rejects a producer whose model disagrees
+  with the artifacts it published.
 - The root Kover aggregate measures only `:lib`. The production-only baseline
   before the migration was **82.61% line coverage** (19 of 23 lines). The existing
   **30%** verification floor remains required by `check` and the JVM CI job.
@@ -179,10 +205,19 @@ Local builds and tests require no publishing credentials.
   add `-PverifyAndroid` to stage the Android + JVM fixture, run its JVM smoke test,
   and compile an Android consumer against its AAR. Both consumer
   builds verify KMP metadata, variant selection, and compile and runtime dependencies.
+  The consumer check declares the Gradle and Java runtime it used, so an up-to-date result proves
+  that the current runtime verified the artifacts. Declare another consumer JDK with
+  `-PconsumerJavaVersion=17`; the check resolves the matching Java toolchain and records the
+  runtime in the fingerprint of the published artifacts.
   Gradle removes the staging repository and consumer workspace after the run.
   Consumer test reports are retained in `build/consumer-reports/`.
 - Run `gradle verifyRegressions` to execute the TestKit fixtures for required
   reports, failing tests, ABI, compiler arguments, and the production coverage boundary.
+- The profile verification and the publication configuration are compatible with the Gradle
+  Configuration Cache. Run `gradle verifyJvmProfile --configuration-cache` twice to see the stored
+  entry reused. The Gradle TestKit regressions cover the same contract for the profile
+  verification, the required test verification, the Android ABI verification, and the library
+  check.
 - Make **CI gate** a required status check for `main`. It requires the Android + JVM fixture
   lane for either library profile. With `android-jvm`, it also requires the Android build
   and host tests for `:lib`. Test report uploads are best-effort and the verification tasks
