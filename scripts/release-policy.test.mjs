@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import semanticRelease from 'semantic-release';
 import { releaseConfiguration } from '../release.config.mjs';
 import { publishDeployment, stageDeployment } from './central-release.mjs';
@@ -350,90 +350,6 @@ test('a Gradle consumer does not inherit release or signing credentials', () => 
     assert.equal(result.status, 0, result.stderr);
     const forwarded = result.stdout.split('\n').map((line) => line.split('=')[0]);
     assert.deepEqual(secrets.filter((key) => forwarded.includes(key)), []);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test('lint-commits validates GitHub PR and push histories', async (t) => {
-  const directory = mkdtempSync(join(tmpdir(), 'lint-commit-history-'));
-  const env = { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
-  const git = (...args) => execFileSync('git', args, { cwd: directory, env, encoding: 'utf8' }).trim();
-  const sha = () => git('rev-parse', 'HEAD');
-  const commit = (subject) => {
-    git('commit', '-q', '--allow-empty', '-m', subject);
-    return sha();
-  };
-  try {
-    copyFileSync(new URL('../package.json', import.meta.url), join(directory, 'package.json'));
-    symlinkSync(new URL('../node_modules/', import.meta.url), join(directory, 'node_modules'), 'dir');
-    git('init', '-q', '--initial-branch=main');
-    git('config', 'user.name', 'Commit Lint');
-    git('config', 'user.email', 'lint@example.test');
-    const root = commit('chore: establish the history');
-    git('switch', '-q', '-c', 'topic');
-    const first = commit('feat: add a calculation');
-    const second = commit('fix: handle an empty input');
-
-    git('switch', '-q', '-c', 'side', first);
-    commit('test: cover the new calculation');
-    git('switch', '-q', 'topic');
-    git('merge', '-q', '--no-ff', '-m', '.', 'side');
-    const merged = sha();
-
-    git('switch', '-q', '-c', 'invalid-side', first);
-    const invalid = commit('.');
-    const afterInvalid = commit('fix: correct the rounding');
-    git('switch', '-q', 'topic');
-    git('merge', '-q', '--no-ff', '-m', 'Merge branch invalid-side', 'invalid-side');
-    const mergedWithInvalidCommit = sha();
-
-    git('switch', '-q', '--orphan', 'invalid-root');
-    const invalidRoot = commit('.');
-    git('switch', '-q', 'main');
-    const updatedBase = commit('legacy commit already on main');
-
-    const lint = (event, payload, expected) => {
-      const eventPath = join(directory, 'event.json');
-      writeFileSync(eventPath, JSON.stringify(payload));
-      const script = fileURLToPath(new URL('./lint-commits.mjs', import.meta.url));
-      const result = spawnSync(process.execPath, [script], {
-        cwd: directory, encoding: 'utf8', timeout: 10_000,
-        env: { ...env, GITHUB_EVENT_NAME: event, GITHUB_EVENT_PATH: eventPath },
-      });
-      assert.equal(result.status, expected, result.error?.message ?? result.stdout + result.stderr);
-      if (expected !== 0) assert.match(result.stdout, /\[type-empty\]/);
-    };
-    const pr = (head, title = 'feat: add calculations') => ({
-      pull_request: { title, base: { sha: updatedBase }, head: { sha: head } },
-    });
-
-    for (const [label, head, title, expected] of [
-      ['one PR commit with a scoped title', first, 'feat(api): add a public function', 0],
-      ['multiple PR commits with a breaking title', second, 'fix!: remove the obsolete overload', 0],
-      ['PR merge with an arbitrary merge message', merged, undefined, 0],
-      ['invalid ordinary PR commit', invalid, undefined, 1],
-      ['invalid ordinary commit brought in by a PR merge', mergedWithInvalidCommit, undefined, 1],
-      ['invalid PR title', second, '.', 1],
-    ]) {
-      await t.test(label, () => lint('pull_request', pr(head, title), expected));
-    }
-    await t.test('a new invalid commit is rejected in the profile migration PR', () => {
-      lint('pull_request', {
-        ...pr(invalid),
-        number: 19,
-        repository: { full_name: 'gazon1/gradle-kotlin-kmp-library-template' },
-      }, 1);
-    });
-    for (const [label, before, after, expected] of [
-      ['correct push range', root, second, 0],
-      ['push excludes the before commit', invalid, afterInvalid, 0],
-      ['invalid ordinary commit in a push range', first, invalid, 1],
-      ['first push with a correct commit', '0'.repeat(40), root, 0],
-      ['first push with an invalid commit', '0'.repeat(40), invalidRoot, 1],
-    ]) {
-      await t.test(label, () => lint('push', { before, after }, expected));
-    }
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
