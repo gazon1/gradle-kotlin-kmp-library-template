@@ -1,3 +1,5 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
 plugins {
     id("kmp-jvm-library-convention")
 }
@@ -10,12 +12,14 @@ tasks.register("verifyNoOptionalConventions") {
         val modules =
             runtimeClasspath
                 .get()
-                .resolvedConfiguration
-                .resolvedArtifacts
-                .map { it.moduleVersion.id.toString() }
+                .incoming.resolutionResult.allComponents
+                .mapNotNull { it.id as? ModuleComponentIdentifier }
+                .map { "${it.group}:${it.module}" }
+                .toSet()
         val optional =
-            modules.filter {
-                it.contains("netty") || it.contains("serialization")
+            modules.filter { module ->
+                module.startsWith("io.netty:") ||
+                    module.substringAfter(':').startsWith("kotlinx-serialization")
             }
         check(optional.isEmpty()) {
             "A consumer without the opt-in conventions acquired $optional."

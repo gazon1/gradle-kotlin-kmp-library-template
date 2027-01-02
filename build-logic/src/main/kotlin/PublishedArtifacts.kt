@@ -1,4 +1,3 @@
-import groovy.json.JsonSlurper
 import java.io.File
 import java.util.zip.ZipFile
 
@@ -9,100 +8,59 @@ internal const val VERIFICATION_WORK_DIR = "tmp/verifyPublishedLibrary"
 internal fun verificationProfileName(android: Boolean): String =
     if (android) "android-jvm" else "jvm"
 
+/**
+ * Checks that the staged publication contains every artifact a consumer needs.
+ *
+ * The independent consumer proves that the publication resolves, selects the expected variant,
+ * and compiles against it. This check only confirms that every published module is complete,
+ * including the Kotlin metadata of the root module and the archive of every published platform.
+ */
 internal fun verifyPublishedArtifacts(
     repository: File,
     module: String,
     android: Boolean,
 ) {
     val groupPath = VERIFICATION_GROUP.replace('.', '/')
-    val moduleDirectory = repository.resolve("$groupPath/$module/$VERIFICATION_VERSION")
-    verifyPom(moduleDirectory, module)
-    val variants =
-        moduleDirectory
-            .resolve("$module-$VERIFICATION_VERSION.module")
-            .readJson()
-            .objects("variants")
-    val metadataVariant = variants.single { it.usage() == "kotlin-metadata" }
-    val metadataFile = metadataVariant.objects("files").single()["url"] as String
-    val structure =
-        ZipFile(moduleDirectory.resolve(metadataFile)).use { jar ->
-            val entry =
-                checkNotNull(jar.getEntry("META-INF/kotlin-project-structure-metadata.json"))
-            jar.getInputStream(entry).reader().use { JsonSlurper().parse(it).jsonObject() }
-        }
-    val commonVariants =
-        structure["projectStructure"]
-            .jsonObject()
-            .objects("variants")
-            .filter { "commonMain" in (it["sourceSet"] as List<*>) }
-            .map { it["name"] as String }
-    val platforms =
-        if (android) {
-            mapOf(
-                "jvm" to "jar",
-                "android" to "aar",
-            )
-        } else {
-            mapOf("jvm" to "jar")
-        }
-    for ((platform, extension) in platforms) {
-        val target = "$module-$platform"
-        val directory = repository.resolve("$groupPath/$target/$VERIFICATION_VERSION")
-        verifyPom(directory, target)
-        val publishedVariants =
-            directory
-                .resolve("$target-$VERIFICATION_VERSION.module")
-                .readJson()
-                .objects("variants")
-        val archive = "$target-$VERIFICATION_VERSION.$extension"
-        for (usage in listOf("java-api", "java-runtime")) {
-            check(
-                variants.any { variant ->
-                    variant.usage() == usage &&
-                        (variant["available-at"] as? Map<*, *>)?.get("module") == target &&
-                        (variant["name"] as? String)?.removeSuffix("-published") in commonVariants
-                },
-            ) { "Missing KMP metadata for $target ($usage)." }
-            check(
-                publishedVariants.any { variant ->
-                    variant.usage() == usage &&
-                        variant.objects("files").any { it["url"] == archive }
-                },
-            ) { "Missing $usage publication for $target." }
-        }
-        ZipFile(directory.resolve(archive)).use { zip ->
-            val hasClasses =
-                if (extension == "aar") {
-                    zip.getEntry("classes.jar") != null
-                } else {
-                    zip.entries().asSequence().any { it.name.endsWith(".class") }
-                }
-            check(hasClasses) { "Missing compiled classes in $archive." }
+    verifyPublishedModule(repository, groupPath, module, "jar", kotlinMetadata = true)
+    verifyPublishedModule(repository, groupPath, "$module-jvm", "jar")
+    if (android) {
+        verifyPublishedModule(repository, groupPath, "$module-android", "aar")
+    }
+}
+
+private fun verifyPublishedModule(
+    repository: File,
+    groupPath: String,
+    module: String,
+    extension: String,
+    kotlinMetadata: Boolean = false,
+) {
+    val directory = repository.resolve("$groupPath/$module/$VERIFICATION_VERSION")
+    val pom = directory.resolve("$module-$VERIFICATION_VERSION.pom")
+    check(pom.isFile) { "Missing the POM of $module: $pom" }
+    verifyCoordinates(pom, module)
+    val metadata = directory.resolve("$module-$VERIFICATION_VERSION.module")
+    check(metadata.isFile) { "Missing the Gradle Module Metadata of $module: $metadata" }
+    val archive = directory.resolve("$module-$VERIFICATION_VERSION.$extension")
+    check(archive.isFile) { "Missing the archive of $module: $archive" }
+    if (kotlinMetadata) {
+        ZipFile(archive).use { zip ->
+            check(zip.getEntry("META-INF/kotlin-project-structure-metadata.json") != null) {
+                "The Kotlin metadata archive of $module has no project structure metadata."
+            }
         }
     }
 }
 
-private fun verifyPom(
-    directory: File,
+private fun verifyCoordinates(
+    pom: File,
     module: String,
 ) {
-    val file = directory.resolve("$module-$VERIFICATION_VERSION.pom")
-    val pom = file.xmlRoot()
+    val root = pom.xmlRoot()
     val coordinates =
         listOf("groupId", "artifactId", "version")
-            .map { pom.getElementsByTagName(it).item(0)?.textContent }
+            .map { root.getElementsByTagName(it).item(0)?.textContent }
     check(coordinates == listOf(VERIFICATION_GROUP, module, VERIFICATION_VERSION)) {
-        "Unexpected Maven coordinates in $file: $coordinates"
+        "Unexpected Maven coordinates in $pom: $coordinates"
     }
 }
-
-private fun File.readJson() = JsonSlurper().parse(this).jsonObject()
-
-private fun Any?.jsonObject() = this as? Map<*, *> ?: error("Expected a JSON object.")
-
-private fun Map<*, *>.objects(key: String) =
-    (this[key] as? List<*>).orEmpty().map {
-        it.jsonObject()
-    }
-
-private fun Map<*, *>.usage() = this["attributes"].jsonObject()["org.gradle.usage"]

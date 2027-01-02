@@ -181,10 +181,11 @@ Local builds and tests require no publishing credentials.
   is required by `check` and the JVM CI job; raise the bound in the root
   `build.gradle.kts` when the library grows.
   CI retains the XML and HTML reports. Generate both locally with
-  `gradle :koverXmlReport :koverHtmlReport`.
-- Run `gradle verifyJvmProfile` or `gradle -PverifyAndroid verifyAndroidProfile`
-  to build a profile and verify its test reports. The JVM check also verifies the
-  production coverage reports.
+  `gradle :koverXmlReport :koverHtmlReport`. Run `gradle verifyProductionCoverage`
+  to check on its own that the report covers the library and no other project.
+- Run `gradle verifyJvmProfile` to build the selected profile and verify its
+  targets, source sets, plugin application, and test tasks. Run
+  `gradle -PverifyAndroid verifyAndroidProfile` for the Android + JVM profile.
 - Run `just consumer` or `gradle -PverifyPublication verifyPublishedLibrary` to stage
   the selected library profile and build an independent consumer. With the JVM-only sample,
   add `-PverifyAndroid` to stage the Android + JVM fixture, run its JVM smoke test,

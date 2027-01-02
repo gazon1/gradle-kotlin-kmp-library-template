@@ -26,11 +26,11 @@ toolchain. The Kotlin language and API level default to 2.3.
 | Guarantee | How it is verified | Fails when |
 | --- | --- | --- |
 | Expected targets and source sets | `verifyJvmProfile`, `verifyAndroidProfile` compare the configured model | a target, source set, or plugin is missing or unexpected |
-| The Android plugin is absent from JVM-only builds | the model records the AGP plugin and classpath | AGP is on the classpath of a JVM-only build |
+| The Android plugin is absent from JVM-only builds | the model records whether the Android plugin is applied | the Android plugin is applied in a JVM-only build |
 | Compilation succeeds | the profile task depends on the library build | a source file does not compile |
-| Required tests ran and passed | `verifyJvmTestResults` and `verifyAndroidHostTestResults` require successful task outcomes and non-empty JUnit XML | a test task is skipped, cancelled, or reports no executed test |
+| Required tests ran and passed | `verifyJvmTestResults` and `verifyTestAndroidHostTestResults` require successful task outcomes and non-empty JUnit XML | a test task is skipped, cancelled, or reports no executed test |
 | The public ABI matches the baseline | `checkKotlinAbi` compares the dumps in `lib/api/` | a public declaration is added, changed, or removed without a baseline update |
-| Coverage measures production code only | the root Kover aggregate accepts `:lib` alone and `verifyJvmProfile` inspects the report | the aggregate includes another project or the library class is missing |
+| Coverage measures production code only | the root Kover aggregate accepts `:lib` alone and `verifyProductionCoverage` inspects the XML and HTML reports | the aggregate includes another project or the library class is missing |
 | The published artifacts are consumable | `verifyPublishedLibrary` stages the artifacts and builds an independent consumer | an artifact, variant, or metadata file is missing |
 | The consumer resolves the expected variant and dependencies | the consumer asserts the selected variant, platform attribute, and dependency set | a variant is missing or an unexpected dependency appears |
 | Custom compiler arguments survive the convention | the `compiler-arguments` fixture compiles with added opt-ins | a consumer option is dropped by the convention |
@@ -117,8 +117,6 @@ independent Android fixture.
   are never published.
 - **The coverage floor is a floor.** The `30%` rule fails below the threshold and never grows on
   its own. Raise it in the root `build.gradle.kts` when the library matures.
-- **Verification expectations are literal.** The profile verification names the sample test
-  suite and class. Rename them together with the sample.
 - **Central publishing needs an operator.** The release job reconciles an interrupted Central
   deployment with manual steps described in the [release runbook](releasing.md).
 - **The Android runtime coverage is version pinned.** The pins move together with the tested

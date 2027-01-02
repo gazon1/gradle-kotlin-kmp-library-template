@@ -120,7 +120,7 @@ These literals name the template. Replace them with your own values.
 | `yourusername`, `Your Name` | `gradle.properties` | your developer id and name |
 | `kotlin-kmp-library` | `settings.gradle.kts` | your repository name |
 | `lib` | the library module path and directory | your artifact id |
-| `com.example.library.Calculator` | `build-logic/src/main/kotlin/verification-convention.gradle.kts` | your test suite and production class |
+| `com/example/library/Calculator` | `build-logic/src/main/kotlin/VerificationReports.kt` | the production class the coverage report must contain |
 | `com.example.mylibrary` | the Android namespace | your Android namespace |
 | `com.github.gazon1.gradle-kotlin-kmp-library-template` | `docs/releasing.md` | your JitPack coordinates |
 
@@ -131,10 +131,9 @@ The template ships a `Calculator` sample to prove the conventions work.
 1. Replace `lib/src/**` with your own sources and `lib/src/commonTest` with your own tests.
 2. Update the API baseline. The dumps live in `lib/api/`. Run
    `gradle :lib:updateKotlinAbi` and review the diff before committing it.
-3. Update the verification expectations that name the sample. The profile verification expects
-   the suite `TEST-com.example.library.CalculatorTest.xml` and the class
-   `com/example/library/Calculator` in the coverage report. Both live in
-   `build-logic/src/main/kotlin/verification-convention.gradle.kts`.
+3. Update the production class the coverage report must contain. The coverage verification
+   expects `com/example/library/Calculator` in
+   `build-logic/src/main/kotlin/VerificationReports.kt`.
 4. Update the sample consumers in `verification/consumer` if the published API changes, and the
    fixtures in `verification/jvm-library`, `verification/android-library`, and
    `verification/fixtures`.
@@ -199,7 +198,7 @@ See the [release runbook](releasing.md) for the full procedure.
 - [ ] `group`, `version`, `pomUrl`, `pomDeveloperId`, and `pomDeveloperName` in `gradle.properties` are set.
 - [ ] Artifact id, module path, and the root project name match the intended coordinates.
 - [ ] Sample sources, tests, examples, and API dumps are replaced and the ABI dump is regenerated.
-- [ ] Verification expectations that name the sample are updated.
+- [ ] The production class expected in the coverage report is updated.
 - [ ] `just build`, `just test`, `just api`, `just coverage`, and `just consumer` pass.
 - [ ] `just workflows` regenerated after profile or workflow changes.
 - [ ] **CI gate** is a required status check on `main` and the dependency graph is enabled.

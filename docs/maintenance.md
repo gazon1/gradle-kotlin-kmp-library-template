@@ -64,7 +64,7 @@ skipped or cancelled lane fails the build.
 The profile verification compares a model of the configured build with a literal expectation.
 The expectation lives next to the model in
 `build-logic/src/main/kotlin/verification-convention.gradle.kts` and covers the targets, the
-source sets, the Android plugin and classpath, the Android host test task, the JUnit Platform
+source sets, the Android plugin application, the Android host test task, the JUnit Platform
 setup, the toolchain of every required test task, and the presence of the JUnit XML reports.
 
 Change the expectation in the same commit as the build change that requires it, and keep the
