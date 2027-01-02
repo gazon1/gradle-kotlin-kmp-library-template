@@ -13,6 +13,29 @@ import org.gradle.tooling.GradleConnector
 import java.io.File
 import javax.inject.Inject
 
+/**
+ * Copies the consumer sources and the version catalog into the workspace of a single artifact.
+ *
+ * The workspace is cleared first, so a repeated run never reuses a source file that was removed
+ * or renamed since the previous run. The staged Maven repository stays untouched.
+ */
+internal fun prepareConsumerWorkspace(
+    files: FileSystemOperations,
+    workspace: File,
+    sources: File,
+    catalog: File,
+): File {
+    files.delete { delete(workspace) }
+    files.copy {
+        from(sources) {
+            exclude("**/.gradle/**", "**/.kotlin/**", "**/build/**")
+        }
+        from(catalog) { into("gradle") }
+        into(workspace)
+    }
+    return workspace
+}
+
 /** Runs the standalone consumer against the Maven repository produced by the publication tasks. */
 internal abstract class VerifyPublishedLibrary : DefaultTask() {
     @get:Input
@@ -49,14 +72,13 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
         val module = artifact.get()
         verifyPublishedArtifacts(stagedRepository, module, includesAndroid)
 
-        val fixture = stagedRepository.parentFile.resolve("consumer")
-        files.copy {
-            from(consumerSources) {
-                exclude("**/.gradle/**", "**/.kotlin/**", "**/build/**")
-            }
-            from(catalog) { into("gradle") }
-            into(fixture)
-        }
+        val workspace =
+            prepareConsumerWorkspace(
+                files = files,
+                workspace = stagedRepository.parentFile.resolve("consumer-$module"),
+                sources = consumerSources.get().asFile,
+                catalog = catalog.get().asFile,
+            )
 
         val tasks = mutableListOf(":jvm:check")
         val arguments =
@@ -67,14 +89,6 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
                 "-PlibraryVersion=$VERIFICATION_VERSION",
                 "-PlibraryArtifact=$module",
             )
-        val suite =
-            if (module ==
-                "android-library"
-            ) {
-                "PublishedAndroidProfileJvmTest"
-            } else {
-                "PublishedLibraryTest"
-            }
         if (includesAndroid) {
             arguments.add("-PverifyAndroid")
             tasks.addAll(
@@ -90,8 +104,8 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
                 .newConnector()
                 .useInstallation(installation.get().asFile)
                 .useGradleUserHomeDir(userHome.get().asFile)
-                .forProjectDirectory(fixture)
-        val build = fixture.resolve("jvm/build")
+                .forProjectDirectory(workspace)
+        val build = workspace.resolve("jvm/build")
         try {
             connector.connect().use { connection ->
                 connection
@@ -103,10 +117,13 @@ internal abstract class VerifyPublishedLibrary : DefaultTask() {
                     .setStandardError(System.err)
                     .run()
             }
-            build
-                .resolve(
-                    "test-results/test/TEST-com.example.consumer.$suite.xml",
-                ).verifyExecutedTests()
+            val testResults =
+                build
+                    .resolve("test-results/test")
+                    .listFiles { file -> file.name.startsWith("TEST-") && file.extension == "xml" }
+                    ?.toList()
+                    .orEmpty()
+            testResults.verifyExecutedTests()
         } finally {
             connector.disconnect()
             files.sync {

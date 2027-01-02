@@ -8,16 +8,11 @@ generate $directory=".github/workflows":
 test:
     node --test .github/scripts/*.test.mjs
 
-[doc('Check workflow drift and validate the generated YAML')]
+[doc('Check workflow drift, the publication policy, and the generated YAML')]
 check: test _check-drift
     actionlint .github/workflows/*.yml
     yamllint -c .github/yamllint.yml .github/workflows/*.yml .github/pkl/actions.lock.yml
 
 [private]
 _check-drift:
-    #!/bin/sh
-    set -eu
-    generated=$(mktemp -d)
-    trap 'rm -rf "$generated"' EXIT
-    "{{ just_executable() }}" pkl-workflows::generate "$generated" >/dev/null
-    diff -ru .github/workflows "$generated"
+    scripts/check-workflow-drift.sh

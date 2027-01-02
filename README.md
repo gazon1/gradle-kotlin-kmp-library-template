@@ -7,6 +7,16 @@
 
 Template for creating Kotlin Multiplatform libraries with testing, code quality, and documentation tooling.
 
+## Documentation
+
+| Guide | Purpose |
+| --- | --- |
+| [Bootstrap a library](docs/bootstrap.md) | Create a repository, choose a profile, set coordinates, and configure CI and releases. |
+| [Support matrix](docs/support-matrix.md) | Verified contracts, regression fixtures, and known limitations. |
+| [Maintenance contract](docs/maintenance.md) | Ownership, toolchain updates, baselines, and decision records. |
+| [Release runbook](docs/releasing.md) | Maven Central and JitPack setup, publication, and recovery. |
+| [Decisions](docs/decisions/) | Architecture decision records for the profiles, dependency ownership, and the Gradle budget. |
+
 ## Quick start
 
 Install [mise](https://mise.jdx.dev/getting-started.html), review and trust this checkout, then
@@ -167,13 +177,15 @@ Local builds and tests require no publishing credentials.
   include the dump diff with the source change. Both profile dumps cover every
   published platform in the module and have no custom exclusions.
 - The root Kover aggregate measures only `:lib`. The production-only baseline
-  before the migration was **82.61% line coverage** (19 of 23 lines). The existing
-  **30%** verification floor remains required by `check` and the JVM CI job.
+  covers the production code of the library only. The **30%** verification floor
+  is required by `check` and the JVM CI job; raise the bound in the root
+  `build.gradle.kts` when the library grows.
   CI retains the XML and HTML reports. Generate both locally with
-  `gradle :koverXmlReport :koverHtmlReport`.
-- Run `gradle verifyJvmProfile` or `gradle -PverifyAndroid verifyAndroidProfile`
-  to build a profile and verify its test reports. The JVM check also verifies the
-  production coverage reports.
+  `gradle :koverXmlReport :koverHtmlReport`. Run `gradle verifyProductionCoverage`
+  to check on its own that the report covers the library and no other project.
+- Run `gradle verifyJvmProfile` to build the selected profile and verify its
+  targets, source sets, plugin application, and test tasks. Run
+  `gradle -PverifyAndroid verifyAndroidProfile` for the Android + JVM profile.
 - Run `just consumer` or `gradle -PverifyPublication verifyPublishedLibrary` to stage
   the selected library profile and build an independent consumer. With the JVM-only sample,
   add `-PverifyAndroid` to stage the Android + JVM fixture, run its JVM smoke test,
@@ -183,6 +195,12 @@ Local builds and tests require no publishing credentials.
   Consumer test reports are retained in `build/consumer-reports/`.
 - Run `gradle verifyRegressions` to execute the TestKit fixtures for required
   reports, failing tests, ABI, compiler arguments, and the production coverage boundary.
+- Run `gradle verifyJvmFixtureProfile` to verify the JVM-only fixture library. The fixture
+  applies the profile conventions to an independent module, so the JVM profile is proven to
+  configure and build without the Android plugin or an Android SDK.
+- Run `just matrix` to verify the selected profile, the JVM-only fixture, the staged
+  publication, and the independent consumer in one run. Add `-PverifyAndroid` to also verify
+  the independent Android + JVM fixture; that run needs the Android SDK.
 - Make **CI gate** a required status check for `main`. It requires the Android + JVM fixture
   lane for either library profile. With `android-jvm`, it also requires the Android build
   and host tests for `:lib`. Test report uploads are best-effort and the verification tasks
@@ -191,6 +209,29 @@ Local builds and tests require no publishing credentials.
 - The `dependency-submission` job requires Dependency Graph to be enabled in
   the repository's **Settings → Advanced Security**.
   [GitHub instructions](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/enable-dependency-graph)
+
+## Local commands and CI
+
+Run `just` to list every recipe. The recipes below are the same checks CI runs.
+
+| Command | Checks | CI lane |
+| --- | --- | --- |
+| `just build` | Library JAR and example distribution | `jvm-build` |
+| `just test` | JVM and example tests, coverage floor, build-logic regression suite | `tests` |
+| `just api` | Public ABI against `lib/api/` | `api` |
+| `just consumer` | Staged publication and an independent consumer build | `consumer` |
+| `just matrix` | The selected profile, the JVM-only fixture, and the published artifacts | `tests`, `consumer` |
+| `just coverage` | Production coverage floor, XML and HTML reports | `tests` |
+| `just lint` | ktlint formatting | `ktlint` |
+| `just detekt` | Detekt analysis | `detekt` |
+| `just workflows-check` | Workflow drift, action lock, publication policy, and YAML lint | `workflow-validation` |
+| `just release-policy` | Release policy tests | `release-policy` |
+| `just android` | Android build and host tests | `android` (Android profile only) |
+| `just android-fixture` | Android fixture and its independent consumers | `android-fixture` |
+| `just release-dry-run` | Preview the next version and release notes | manual dispatch |
+
+The **CI gate** job requires every lane. A lane that fails, is cancelled, or is skipped makes
+the gate fail, so the gate must be a required status check on `main`.
 
 ## CI tools and releases
 
@@ -208,9 +249,18 @@ configuration, verification, and recovery.
 
 - `lib/` — Library sample, initially JVM-only
 - `examples/` — JVM usage examples
-- `docs/` — Dokka aggregation and architectural decisions
+- `docs/` — Guides, Dokka aggregation, and architectural decisions
 - `build-logic/` — Convention plugins
-- `verification/` — Android + JVM sample fixture, independent consumers, and build regression checks
+- `verification/` — Profile fixtures, independent consumers, and build regression checks
+- `.github/pkl/` — Sources of the generated GitHub Actions workflows and the action lock
+
+## Unsupported by design
+
+The template covers library modules with the two supported profiles. It does not cover
+application modules, Compose or UI tests, Kotlin/Native targets such as iOS or macOS, a device
+test matrix beyond the Android runtime smoke test, or publishing the example, build-logic, and
+verification projects. The [support matrix](docs/support-matrix.md) lists every verified contract
+and the remaining limitations.
 
 ## License
 

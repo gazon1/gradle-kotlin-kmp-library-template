@@ -21,6 +21,7 @@ alias android-fixture := gradle::android-fixture
 alias android-apksim := gradle::android-apksim
 alias api := gradle::api
 alias consumer := gradle::consumer
+alias matrix := gradle::matrix
 alias docs := gradle::docs
 alias apidocs := gradle::docs
 alias publish := gradle::publish

@@ -197,5 +197,9 @@ gradle-app.setting
 # Release tooling
 /node_modules/
 
+# Python bytecode from the local script tests
+__pycache__/
+*.pyc
+
 # Cache of project
 .gradletasknamecache

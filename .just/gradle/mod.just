@@ -181,7 +181,11 @@ api:
 
 [doc('Verify the staged publication in a separate Gradle build')]
 consumer:
-    gradle --no-configuration-cache -PverifyPublication verifyPublishedLibrary
+    gradle --no-configuration-cache -PverifyPublication verifyPublishedLibrary verifyPublishedJvmFixture
+
+[doc('Verify the selected profile, the JVM-only fixture, and the published artifacts')]
+matrix $android="":
+    gradle -PverifyPublication {{android}} verifyProfileMatrix
 
 [doc('Generate Dokka HTML documentation')]
 docs:
